@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getClientIp, getOptionalCustomer } from "@/lib/auth/session";
-import { getServerConfig } from "@/lib/env";
+import { getRazorpayConfig } from "@/lib/env";
 import { createOrderFromCart } from "@/lib/commerce/orders";
 import { checkRateLimit } from "@/lib/commerce/validation";
 
@@ -15,7 +15,7 @@ export async function POST(request: NextRequest) {
 
     const body = await request.json();
     const customer = await getOptionalCustomer(request);
-    const cfg = getServerConfig();
+    const rzpCfg = getRazorpayConfig();
 
     const res = await createOrderFromCart(body, customer?.customerId);
     const order = res.order as Record<string, unknown>;
@@ -41,11 +41,11 @@ export async function POST(request: NextRequest) {
       razorpay:
         order.payment_method === "razorpay" && payment
           ? {
-              key_id: cfg.razorpay.keyId,
+              key_id: rzpCfg.keyId,
               order_id: payment.razorpay_order_id,
               amount_paise: Math.round(Number(order.total_amount) * 100),
               currency: "INR",
-              mode: payment.mode || cfg.razorpay.mode,
+              mode: payment.mode || rzpCfg.mode,
               name: "AZRANCE — Taha'if of Love",
               description: `Order ${order.order_number}`,
               prefill: {

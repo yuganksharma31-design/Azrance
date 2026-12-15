@@ -1,5 +1,4 @@
-export const API_BASE =
-  process.env.NEXT_PUBLIC_API_URL || "/api/v1";
+export const API_BASE = "/api/v1";
 
 export function getOrCreateCartSession(): string {
   if (typeof window === "undefined") return "ssr-session";

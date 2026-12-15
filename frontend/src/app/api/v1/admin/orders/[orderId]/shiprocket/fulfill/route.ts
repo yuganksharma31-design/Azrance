@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { AuthError, getClientIp, recordAuditLog, requireAdmin } from "@/lib/auth/session";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
-import { getServerConfig } from "@/lib/env";
+import { getShiprocketConfig } from "@/lib/env";
 import {
   assignAwb,
   createAdhocOrder,
@@ -21,7 +21,7 @@ export async function POST(request: NextRequest, { params }: Ctx) {
     const { orderId } = await params;
     const id = Number(orderId);
     const body = await request.json().catch(() => ({}));
-    const cfg = getServerConfig();
+    const srCfg = getShiprocketConfig();
     const db = getSupabaseAdmin();
 
     const { data: order } = await db
@@ -66,7 +66,7 @@ export async function POST(request: NextRequest, { params }: Ctx) {
     const srOrderRes = await createAdhocOrder({
       order_id: order.order_number,
       order_date: orderDate,
-      pickup_location: cfg.shiprocket.pickupLocation,
+      pickup_location: srCfg.pickupLocation,
       billing_customer_name: order.customer_name,
       billing_last_name: "",
       billing_address: `${order.shipping_house_building}, ${order.shipping_street}`,
@@ -126,7 +126,7 @@ export async function POST(request: NextRequest, { params }: Ctx) {
       .insert({
         order_id: order.id,
         provider: "shiprocket",
-        mode: String(srOrderRes.mode || cfg.shiprocket.mode),
+        mode: String(srOrderRes.mode || srCfg.mode),
         shipment_type: "forward",
         shiprocket_order_id: srOrderId,
         shiprocket_shipment_id: srShipId,

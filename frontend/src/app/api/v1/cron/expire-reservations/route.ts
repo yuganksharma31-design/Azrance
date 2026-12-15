@@ -1,17 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getServerConfig } from "@/lib/env";
+import { getCronSecret } from "@/lib/env";
 import { requireAdmin } from "@/lib/auth/session";
 import { expireStaleReservations } from "@/lib/commerce/inventory";
 
 export const dynamic = "force-dynamic";
 
 async function handleExpire(request: NextRequest) {
-  const cfg = getServerConfig();
+  const cronSecret = getCronSecret();
   const authHeader = request.headers.get("authorization") || "";
   const cronHeader = request.headers.get("x-cron-secret") || "";
 
   let authorized = false;
-  if (cfg.cronSecret && (cronHeader === cfg.cronSecret || authHeader === `Bearer ${cfg.cronSecret}`)) {
+  if (cronSecret && (cronHeader === cronSecret || authHeader === `Bearer ${cronSecret}`)) {
     authorized = true;
   } else {
     try {

@@ -25,7 +25,7 @@ type Tab =
 export default function AdminDashboardPage() {
   const [token, setToken] = useState<string | null>(null);
   const [adminUser, setAdminUser] = useState<any>(null);
-  const [email, setEmail] = useState("admin@azrance.com");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loginErr, setLoginErr] = useState<string | null>(null);
 

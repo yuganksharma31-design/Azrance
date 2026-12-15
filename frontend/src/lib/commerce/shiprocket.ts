@@ -1,14 +1,14 @@
 import crypto from "node:crypto";
-import { getServerConfig } from "../env";
+import { getShiprocketConfig } from "../env";
 
 let cachedToken: { token: string; expiresAt: number } | null = null;
 
 export function getShiprocketMode() {
-  return getServerConfig().shiprocket.mode;
+  return getShiprocketConfig().mode;
 }
 
 export function verifyShiprocketWebhookToken(headerToken: string): boolean {
-  const { shiprocket } = getServerConfig();
+  const shiprocket = getShiprocketConfig();
   if (!shiprocket.webhookToken) {
     // Allow when no webhook token is configured ONLY in mock mode
     return shiprocket.mode === "mock";
@@ -20,9 +20,9 @@ export function verifyShiprocketWebhookToken(headerToken: string): boolean {
 }
 
 async function authenticateShiprocket(forceRefresh = false): Promise<string> {
-  const { shiprocket } = getServerConfig();
+  const shiprocket = getShiprocketConfig();
   if (shiprocket.mode === "mock") {
-    return "mock_shiprocket_jwt_token";
+    return `mock_${crypto.randomBytes(8).toString("hex")}`;
   }
 
   if (!forceRefresh && cachedToken && Date.now() < cachedToken.expiresAt) {
@@ -50,7 +50,7 @@ async function authenticateShiprocket(forceRefresh = false): Promise<string> {
 }
 
 async function srRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const { shiprocket } = getServerConfig();
+  const shiprocket = getShiprocketConfig();
   let token = await authenticateShiprocket(false);
 
   const doFetch = (tok: string) =>
@@ -92,7 +92,7 @@ export function filterPerfumeEligibleCouriers(
   couriers: Array<Record<string, unknown>>,
   containsAlcohol = true
 ): RawCourier[] {
-  const { shiprocket } = getServerConfig();
+  const shiprocket = getShiprocketConfig();
   const allowedLower = shiprocket.allowedDgCouriers.map((c) => c.toLowerCase());
 
   const out: RawCourier[] = [];
@@ -125,7 +125,7 @@ export async function checkServiceability(params: {
   cod?: boolean;
   containsAlcohol?: boolean;
 }) {
-  const { shiprocket } = getServerConfig();
+  const shiprocket = getShiprocketConfig();
   const pin = (params.deliveryPincode || "").trim();
   const containsAlcohol = params.containsAlcohol ?? true;
   const cod = Boolean(params.cod);
@@ -232,7 +232,7 @@ export async function checkServiceability(params: {
 }
 
 export async function createAdhocOrder(orderPayload: Record<string, unknown>) {
-  const { shiprocket } = getServerConfig();
+  const shiprocket = getShiprocketConfig();
   if (shiprocket.mode === "mock") {
     return {
       order_id: `SR_ORD_${crypto.randomInt(100000, 999999)}`,
@@ -249,7 +249,7 @@ export async function createAdhocOrder(orderPayload: Record<string, unknown>) {
 }
 
 export async function assignAwb(shipmentId: string, courierId?: number | null) {
-  const { shiprocket } = getServerConfig();
+  const shiprocket = getShiprocketConfig();
   if (shiprocket.mode === "mock") {
     const cid = courierId || 101;
     return {
@@ -273,7 +273,7 @@ export async function assignAwb(shipmentId: string, courierId?: number | null) {
 }
 
 export async function generateLabel(shipmentId: string) {
-  const { shiprocket } = getServerConfig();
+  const shiprocket = getShiprocketConfig();
   if (shiprocket.mode === "mock") {
     return {
       label_created: 1,
@@ -288,7 +288,7 @@ export async function generateLabel(shipmentId: string) {
 }
 
 export async function generateInvoice(shiprocketOrderId: string) {
-  const { shiprocket } = getServerConfig();
+  const shiprocket = getShiprocketConfig();
   if (shiprocket.mode === "mock") {
     return {
       is_invoice_created: true,
@@ -303,7 +303,7 @@ export async function generateInvoice(shiprocketOrderId: string) {
 }
 
 export async function schedulePickup(shipmentId: string) {
-  const { shiprocket } = getServerConfig();
+  const shiprocket = getShiprocketConfig();
   if (shiprocket.mode === "mock") {
     const pickupDate = new Date(Date.now() + 86400_000).toISOString().slice(0, 10);
     return {
@@ -319,7 +319,7 @@ export async function schedulePickup(shipmentId: string) {
 }
 
 export async function trackByAwb(awbCode: string) {
-  const { shiprocket } = getServerConfig();
+  const shiprocket = getShiprocketConfig();
   if (shiprocket.mode === "mock") {
     const now = new Date();
     const earlier = new Date(now.getTime() - 6 * 3600_000);
@@ -351,7 +351,7 @@ export async function trackByAwb(awbCode: string) {
 }
 
 export async function cancelShipment(awbs: string[]) {
-  const { shiprocket } = getServerConfig();
+  const shiprocket = getShiprocketConfig();
   if (shiprocket.mode === "mock") {
     return { status: 200, message: "Shipment cancelled in mock mode", awbs, mode: "mock" };
   }
@@ -362,7 +362,7 @@ export async function cancelShipment(awbs: string[]) {
 }
 
 export async function createReturnOrder(payload: Record<string, unknown>) {
-  const { shiprocket } = getServerConfig();
+  const shiprocket = getShiprocketConfig();
   if (shiprocket.mode === "mock") {
     return {
       order_id: `SR_RET_${crypto.randomInt(100000, 999999)}`,

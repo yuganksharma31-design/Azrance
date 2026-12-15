@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
-import { getServerConfig } from "@/lib/env";
+import { getRazorpayConfig } from "@/lib/env";
 import { createRazorpayOrder } from "@/lib/commerce/razorpay";
 import { reserveStock } from "@/lib/commerce/inventory";
 
@@ -12,7 +12,7 @@ type Ctx = { params: Promise<{ orderNumber: string }> };
 export async function POST(_request: NextRequest, { params }: Ctx) {
   try {
     const { orderNumber } = await params;
-    const cfg = getServerConfig();
+    const rzpCfg = getRazorpayConfig();
     const db = getSupabaseAdmin();
 
     const { data: order } = await db
@@ -60,7 +60,7 @@ export async function POST(_request: NextRequest, { params }: Ctx) {
     await db.from("payments").insert({
       order_id: order.id,
       provider: "razorpay",
-      mode: rzpOrder.mode || cfg.razorpay.mode,
+      mode: rzpOrder.mode || rzpCfg.mode,
       razorpay_order_id: rzpOrder.id,
       amount: order.total_amount,
       currency: "INR",
@@ -88,11 +88,11 @@ export async function POST(_request: NextRequest, { params }: Ctx) {
     return NextResponse.json({
       order_number: order.order_number,
       razorpay: {
-        key_id: cfg.razorpay.keyId,
+        key_id: rzpCfg.keyId,
         order_id: rzpOrder.id,
         amount_paise: Math.round(Number(order.total_amount) * 100),
         currency: "INR",
-        mode: rzpOrder.mode || cfg.razorpay.mode,
+        mode: rzpOrder.mode || rzpCfg.mode,
       },
     });
   } catch (err) {

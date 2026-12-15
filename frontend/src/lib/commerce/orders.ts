@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
-import { getServerConfig } from "@/lib/env";
+import { getCommerceConfig, getRazorpayConfig, getShiprocketConfig } from "@/lib/env";
 import { serializeCart } from "@/lib/commerce/cart";
 import {
   confirmDeduction,
@@ -30,7 +30,7 @@ function generateOrderNumber(): string {
 }
 
 async function getShippingPolicy() {
-  const cfg = getServerConfig();
+  const commerce = getCommerceConfig();
   const db = getSupabaseAdmin();
   const { data } = await db
     .from("store_settings")
@@ -48,11 +48,11 @@ async function getShippingPolicy() {
   }
 
   return {
-    freeShippingThreshold: Number(parsed.free_shipping_threshold ?? cfg.commerce.freeShippingThreshold),
-    flatShippingFee: Number(parsed.flat_shipping_fee ?? cfg.commerce.flatShippingFee),
-    codFee: Number(parsed.cod_fee ?? cfg.commerce.codFee),
+    freeShippingThreshold: Number(parsed.free_shipping_threshold ?? commerce.freeShippingThreshold),
+    flatShippingFee: Number(parsed.flat_shipping_fee ?? commerce.flatShippingFee),
+    codFee: Number(parsed.cod_fee ?? commerce.codFee),
     codEnabled: parsed.cod_enabled !== undefined ? Boolean(parsed.cod_enabled) : true,
-    codMaxOrderAmount: Number(parsed.cod_max_order_amount ?? cfg.commerce.codMaxOrderAmount),
+    codMaxOrderAmount: Number(parsed.cod_max_order_amount ?? commerce.codMaxOrderAmount),
   };
 }
 
@@ -63,7 +63,7 @@ export async function calculateQuote(params: {
   courierId?: number;
   couponCode?: string | null;
 }) {
-  const cfg = getServerConfig();
+  const commerce = getCommerceConfig();
   const db = getSupabaseAdmin();
   const paymentMethod = params.paymentMethod === "cod" ? "cod" : "razorpay";
   const cart = await serializeCart(params.sessionToken);
@@ -121,7 +121,7 @@ export async function calculateQuote(params: {
   }
 
   const taxableAmount = round2(Math.max(0, subtotal - discount));
-  const taxRate = cfg.commerce.taxRatePercent;
+  const taxRate = commerce.taxRatePercent;
   const includedTax = round2(taxableAmount - taxableAmount / (1 + taxRate / 100));
 
   const policy = await getShippingPolicy();
@@ -195,7 +195,8 @@ export async function createOrderFromCart(
   payload: CreateOrderInput,
   authenticatedCustomerId?: number | null
 ) {
-  const cfg = getServerConfig();
+  const commerce = getCommerceConfig();
+  const rzpCfg = getRazorpayConfig();
   const db = getSupabaseAdmin();
 
   const idempotencyKey = sanitizeText(payload.idempotency_key, 128);
@@ -338,7 +339,7 @@ export async function createOrderFromCart(
   const isCod = paymentMethod === "cod";
   const reservedUntil = isCod
     ? null
-    : new Date(Date.now() + cfg.commerce.reservationExpiryMinutes * 60_000).toISOString();
+    : new Date(Date.now() + commerce.reservationExpiryMinutes * 60_000).toISOString();
 
   // 5. Reserve or deduct stock atomically FIRST with rollback support
   const stockActions: Array<{ variantId: number; qty: number }> = [];
@@ -467,7 +468,7 @@ export async function createOrderFromCart(
         .insert({
           order_id: orderId,
           provider: "cod",
-          mode: cfg.razorpay.mode,
+          mode: rzpCfg.mode,
           idempotency_key: `pay_${idempotencyKey}`,
           amount: quote.total_amount,
           currency: "INR",
@@ -524,7 +525,7 @@ export async function createOrderFromCart(
         .insert({
           order_id: orderId,
           provider: "razorpay",
-          mode: rzpOrder.mode || cfg.razorpay.mode,
+          mode: rzpOrder.mode || rzpCfg.mode,
           idempotency_key: `pay_${idempotencyKey}`,
           razorpay_order_id: rzpOrder.id,
           amount: quote.total_amount,
@@ -800,7 +801,7 @@ export async function initiateReturn(params: {
   reason: string;
   items: Array<{ order_item_id: number; quantity: number }>;
 }) {
-  const cfg = getServerConfig();
+  const commerce = getCommerceConfig();
   const db = getSupabaseAdmin();
 
   const { data: order } = await db
@@ -818,9 +819,9 @@ export async function initiateReturn(params: {
   }
 
   const deliveryRef = new Date(order.delivered_at || order.updated_at || order.created_at).getTime();
-  const windowMs = cfg.commerce.returnWindowDays * 86400_000;
+  const windowMs = commerce.returnWindowDays * 86400_000;
   if (Date.now() > deliveryRef + windowMs) {
-    throw new Error(`The ${cfg.commerce.returnWindowDays}-day return window has expired.`);
+    throw new Error(`The ${commerce.returnWindowDays}-day return window has expired.`);
   }
 
   const orderItems = (order.order_items ?? []) as Array<Record<string, unknown>>;
@@ -874,7 +875,7 @@ export async function initiateReturn(params: {
 }
 
 export async function approveReturnAndScheduleReversePickup(returnId: number, actor: string) {
-  const cfg = getServerConfig();
+  const srCfg = getShiprocketConfig();
   const db = getSupabaseAdmin();
 
   const { data: ret } = await db.from("returns").select("*").eq("id", returnId).maybeSingle();
@@ -897,7 +898,7 @@ export async function approveReturnAndScheduleReversePickup(returnId: number, ac
     shipping_address: "Malad West, Mumbai",
     shipping_city: "Mumbai",
     shipping_state: "Maharashtra",
-    shipping_pincode: cfg.shiprocket.pickupPincode,
+    shipping_pincode: srCfg.pickupPincode,
     shipping_country: "India",
     sub_total: Number(order.subtotal),
   });
@@ -907,7 +908,7 @@ export async function approveReturnAndScheduleReversePickup(returnId: number, ac
     .insert({
       order_id: order.id,
       provider: "shiprocket",
-      mode: String(srRes.mode || cfg.shiprocket.mode),
+      mode: String(srRes.mode || srCfg.mode),
       shipment_type: "reverse",
       shiprocket_order_id: String(srRes.order_id),
       shiprocket_shipment_id: String(srRes.shipment_id),

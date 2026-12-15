@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { getServerConfig } from "../env";
+import { getRazorpayConfig } from "../env";
 
 const RAZORPAY_BASE = "https://api.razorpay.com/v1";
 
@@ -16,7 +16,7 @@ function basicAuthHeader(keyId: string, keySecret: string): string {
 }
 
 export function getRazorpayMode() {
-  return getServerConfig().razorpay.mode;
+  return getRazorpayConfig().mode;
 }
 
 export async function createRazorpayOrder(params: {
@@ -24,7 +24,7 @@ export async function createRazorpayOrder(params: {
   receipt: string;
   notes?: Record<string, string>;
 }) {
-  const { razorpay } = getServerConfig();
+  const razorpay = getRazorpayConfig();
   const amountPaise = Math.round(params.amountInr * 100);
 
   if (razorpay.mode === "mock") {
@@ -70,7 +70,7 @@ export function verifyRazorpayCheckoutSignature(
   razorpayPaymentId: string,
   razorpaySignature: string
 ): boolean {
-  const { razorpay } = getServerConfig();
+  const razorpay = getRazorpayConfig();
   const expected = crypto
     .createHmac("sha256", razorpay.keySecret)
     .update(`${razorpayOrderId}|${razorpayPaymentId}`)
@@ -83,7 +83,7 @@ export function verifyRazorpayWebhookSignature(
   signature: string
 ): boolean {
   if (!signature) return false;
-  const { razorpay } = getServerConfig();
+  const razorpay = getRazorpayConfig();
   const expected = crypto
     .createHmac("sha256", razorpay.webhookSecret)
     .update(rawBody)
@@ -92,7 +92,7 @@ export function verifyRazorpayWebhookSignature(
 }
 
 export async function fetchRazorpayPayment(razorpayPaymentId: string) {
-  const { razorpay } = getServerConfig();
+  const razorpay = getRazorpayConfig();
   if (razorpay.mode === "mock" || razorpayPaymentId.startsWith("pay_mock_")) {
     return {
       id: razorpayPaymentId,
@@ -117,7 +117,7 @@ export async function fetchRazorpayPayment(razorpayPaymentId: string) {
 }
 
 export async function captureRazorpayPayment(razorpayPaymentId: string, amountInr: number) {
-  const { razorpay } = getServerConfig();
+  const razorpay = getRazorpayConfig();
   const amountPaise = Math.round(amountInr * 100);
 
   if (razorpay.mode === "mock" || razorpayPaymentId.startsWith("pay_mock_")) {
@@ -152,7 +152,7 @@ export async function createRazorpayRefund(params: {
   amountInr: number;
   notes?: Record<string, string>;
 }) {
-  const { razorpay } = getServerConfig();
+  const razorpay = getRazorpayConfig();
   const amountPaise = Math.round(params.amountInr * 100);
 
   if (razorpay.mode === "mock" || params.razorpayPaymentId.startsWith("pay_mock_")) {
@@ -188,7 +188,7 @@ export function generateMockRazorpaySignature(
   razorpayOrderId: string,
   razorpayPaymentId: string
 ): string {
-  const { razorpay } = getServerConfig();
+  const razorpay = getRazorpayConfig();
   if (razorpay.mode !== "mock") {
     throw new Error("Mock signature generation is forbidden outside mock mode");
   }

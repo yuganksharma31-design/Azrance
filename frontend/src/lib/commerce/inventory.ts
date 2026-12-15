@@ -1,5 +1,5 @@
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
-import { getServerConfig } from "@/lib/env";
+import { getCommerceConfig } from "@/lib/env";
 
 export interface InventorySnapshot {
   variant_id: number;
@@ -379,8 +379,8 @@ export async function manualAdjustStock(
 }
 
 export async function expireStaleReservations(expiryMinutes?: number): Promise<number> {
-  const cfg = getServerConfig();
-  const mins = expiryMinutes ?? cfg.commerce.reservationExpiryMinutes;
+  const commerce = getCommerceConfig();
+  const mins = expiryMinutes ?? commerce.reservationExpiryMinutes;
   const db = getSupabaseAdmin();
 
   const { data: rpcCount, error: rpcErr } = await db.rpc("azrance_expire_reservations", {

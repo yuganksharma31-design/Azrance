@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { AuthError, requireAdmin } from "@/lib/auth/session";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
-import { getServerConfig } from "@/lib/env";
+import { getEmailConfig, getRazorpayConfig, getShiprocketConfig, getWhatsappConfig } from "@/lib/env";
 
 export const dynamic = "force-dynamic";
 
@@ -9,7 +9,10 @@ export async function GET(request: NextRequest) {
   try {
     await requireAdmin(request);
     const db = getSupabaseAdmin();
-    const cfg = getServerConfig();
+    const rzpCfg = getRazorpayConfig();
+    const srCfg = getShiprocketConfig();
+    const emailCfg = getEmailConfig();
+    const waCfg = getWhatsappConfig();
     const { data, error } = await db.from("store_settings").select("*");
     if (error) throw new Error(error.message);
 
@@ -25,14 +28,14 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       settings,
       integrations: {
-        razorpay_mode: cfg.razorpay.mode,
-        razorpay_configured: cfg.razorpay.hasRealCredentials,
-        razorpay_webhook_configured: cfg.razorpay.hasRealWebhookSecret,
-        shiprocket_mode: cfg.shiprocket.mode,
-        shiprocket_configured: cfg.shiprocket.hasRealCredentials,
-        email_provider: cfg.email.provider,
-        email_configured: cfg.email.configured,
-        whatsapp_configured: cfg.whatsapp.configured,
+        razorpay_mode: rzpCfg.mode,
+        razorpay_configured: rzpCfg.hasRealCredentials,
+        razorpay_webhook_configured: rzpCfg.hasRealWebhookSecret,
+        shiprocket_mode: srCfg.mode,
+        shiprocket_configured: srCfg.hasRealCredentials,
+        email_provider: emailCfg.provider,
+        email_configured: emailCfg.configured,
+        whatsapp_configured: waCfg.configured,
       },
     });
   } catch (err) {

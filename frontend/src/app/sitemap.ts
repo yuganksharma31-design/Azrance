@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { getCatalogueProducts } from "@/lib/supabase/catalogue";
+import { createClient } from "@/lib/supabase/server";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://azrance.netlify.app";
 
@@ -23,8 +23,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }));
 
   try {
-    const products = await getCatalogueProducts();
-    const prodRoutes = products.map((p) => ({
+    const supabase = await createClient();
+    const { data, error } = await supabase
+      .from("products")
+      .select("slug")
+      .eq("is_active", true)
+      .order("name", { ascending: true });
+
+    if (error || !data) return staticRoutes;
+
+    const prodRoutes = data.map((p) => ({
       url: `${SITE_URL}/products/${p.slug}`,
       lastModified: new Date(),
       changeFrequency: "weekly" as const,

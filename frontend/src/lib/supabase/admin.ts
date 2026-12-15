@@ -1,5 +1,4 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { getServerConfig } from "@/lib/env";
 
 if (typeof window !== "undefined") {
   throw new Error("supabaseAdmin must never be imported in browser code");
@@ -9,11 +8,12 @@ let cachedAdmin: SupabaseClient | null = null;
 
 export function getSupabaseAdmin(): SupabaseClient {
   if (cachedAdmin) return cachedAdmin;
-  const cfg = getServerConfig();
-  if (!cfg.supabaseUrl || !cfg.supabaseServiceKey) {
+  const supabaseUrl = (process.env["NEXT_PUBLIC_SUPABASE_URL"] ?? "").trim();
+  const serviceRoleKey = (process.env["SUPABASE_SERVICE_ROLE_KEY"] ?? "").trim();
+  if (!supabaseUrl || !serviceRoleKey) {
     throw new Error("Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY");
   }
-  cachedAdmin = createClient(cfg.supabaseUrl, cfg.supabaseServiceKey, {
+  cachedAdmin = createClient(supabaseUrl, serviceRoleKey, {
     auth: {
       autoRefreshToken: false,
       persistSession: false,

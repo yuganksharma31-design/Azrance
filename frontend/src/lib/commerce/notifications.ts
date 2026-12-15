@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
-import { getServerConfig } from "@/lib/env";
+import { getEmailConfig, getSiteUrl, getWhatsappConfig } from "@/lib/env";
 
 const EMAIL_TEMPLATES: Record<string, [string, string]> = {
   account_registration: [
@@ -75,7 +75,7 @@ export async function sendEmailNotification(params: {
   eventType: string;
   context: Record<string, string>;
 }) {
-  const cfg = getServerConfig();
+  const emailCfg = getEmailConfig();
   const db = getSupabaseAdmin();
   const [subjTpl, bodyTpl] = EMAIL_TEMPLATES[params.eventType] ?? [
     "AZRANCE Update ({order_number})",
@@ -101,16 +101,16 @@ export async function sendEmailNotification(params: {
 
   const notifId = notif?.id;
 
-  if (cfg.email.provider === "resend" && cfg.email.resendApiKey) {
+  if (emailCfg.provider === "resend" && emailCfg.resendApiKey) {
     try {
       const res = await fetch("https://api.resend.com/emails", {
         method: "POST",
         headers: {
-          Authorization: `Bearer ${cfg.email.resendApiKey}`,
+          Authorization: `Bearer ${emailCfg.resendApiKey}`,
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          from: `${cfg.email.fromName} <${cfg.email.fromAddress}>`,
+          from: `${emailCfg.fromName} <${emailCfg.fromAddress}>`,
           to: [params.recipient],
           subject,
           text: body,
@@ -156,7 +156,7 @@ export async function sendEmailNotification(params: {
         status: "mock_sent",
         provider_message_id: `mock_email_${crypto.randomBytes(4).toString("hex")}`,
         error_message:
-          cfg.email.provider === "smtp"
+          emailCfg.provider === "smtp"
             ? "SMTP configured without RESEND_API_KEY; recorded in notification log (configure RESEND_API_KEY for Netlify serverless email)."
             : "Email provider not configured; logged in notifications table.",
       })
@@ -171,12 +171,12 @@ export async function sendWhatsappNotification(params: {
   hasConsent: boolean;
   templateParams: string[];
 }) {
-  const cfg = getServerConfig();
+  const waCfg = getWhatsappConfig();
   const db = getSupabaseAdmin();
   const templateName =
     params.eventType === "order_confirmation" || params.eventType === "payment_success"
-      ? cfg.whatsapp.orderTemplate
-      : cfg.whatsapp.shippingTemplate;
+      ? waCfg.orderTemplate
+      : waCfg.shippingTemplate;
 
   const { data: notif } = await db
     .from("notifications")
@@ -202,7 +202,7 @@ export async function sendWhatsappNotification(params: {
     return;
   }
 
-  if (!cfg.whatsapp.configured) {
+  if (!waCfg.configured) {
     if (notifId) {
       await db
         .from("notifications")
@@ -219,11 +219,11 @@ export async function sendWhatsappNotification(params: {
   if (digits.length === 10) digits = `91${digits}`;
 
   try {
-    const url = `https://graph.facebook.com/${cfg.whatsapp.apiVersion}/${cfg.whatsapp.phoneNumberId}/messages`;
+    const url = `https://graph.facebook.com/${waCfg.apiVersion}/${waCfg.phoneNumberId}/messages`;
     const res = await fetch(url, {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${cfg.whatsapp.accessToken}`,
+        Authorization: `Bearer ${waCfg.accessToken}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
@@ -290,14 +290,14 @@ export async function dispatchOrderNotification(
   eventType: string,
   extra?: Record<string, string>
 ) {
-  const cfg = getServerConfig();
+  const siteUrl = getSiteUrl();
   const ctx: Record<string, string> = {
     order_number: order.order_number,
     customer_name: order.customer_name,
     total: String(order.total_amount),
     awb: extra?.awb || "Pending",
     courier: extra?.courier || order.selected_courier_name || "Surface Courier",
-    tracking_url: extra?.tracking_url || `${cfg.siteUrl}/orders/${order.order_number}`,
+    tracking_url: extra?.tracking_url || `${siteUrl}/orders/${order.order_number}`,
     status: extra?.status || order.order_status,
     refund_amount: extra?.refund_amount || String(order.total_amount),
     rma_number: extra?.rma_number || "",

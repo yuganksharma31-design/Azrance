@@ -16,7 +16,7 @@ import {
   verifyRazorpayWebhookSignature,
 } from "../src/lib/commerce/razorpay";
 import { filterPerfumeEligibleCouriers } from "../src/lib/commerce/shiprocket";
-import { getServerConfig } from "../src/lib/env";
+import { getRazorpayConfig } from "../src/lib/env";
 
 test("validation helpers sanitize and validate Indian checkout fields", () => {
   assert.equal(sanitizeText("  <script>Oud</script>  "), "scriptOud/script");
@@ -60,8 +60,8 @@ test("order risk assessment flags high-value COD and suspicious pincodes", () =>
 
 test("Razorpay checkout and webhook HMAC verification work and reject tampering", () => {
   // Ensure mock fallback mode when no real keys are in process.env during unit test
-  const cfg = getServerConfig();
-  assert.equal(cfg.razorpay.mode, "mock");
+  const rzpCfg = getRazorpayConfig();
+  assert.equal(rzpCfg.mode, "mock");
 
   const orderId = "order_mock_abc123";
   const paymentId = "pay_mock_xyz789";
@@ -72,7 +72,7 @@ test("Razorpay checkout and webhook HMAC verification work and reject tampering"
 
   const rawBody = JSON.stringify({ event: "payment.captured", payload: {} });
   const whSig = crypto
-    .createHmac("sha256", cfg.razorpay.webhookSecret)
+    .createHmac("sha256", rzpCfg.webhookSecret)
     .update(rawBody)
     .digest("hex");
 

@@ -17,6 +17,10 @@ Run the two files in `supabase/migrations/` in **Supabase SQL Editor** in order:
 In **Netlify Site Settings → Environment Variables**, set all variables listed in `frontend/.env.example`:
 - **Required for App & Auth:** `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`.
 - **Required for Admin Bootstrap:** `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_FULL_NAME` (used once if `admin_users` is empty; remove `ADMIN_PASSWORD` after initial login).
+- **Important for Netlify Secrets Scanning:**
+  - Do **NOT** set `NEXT_PUBLIC_RAZORPAY_KEY_ID` or `NEXT_PUBLIC_API_URL` in Netlify. `RAZORPAY_KEY_ID` is strictly server-only and passed at runtime from `/api/v1/checkout/create-order`; duplicating it into `NEXT_PUBLIC_*` would embed it into client bundles and trigger Netlify's secrets scanner.
+  - Do **NOT** set legacy `SITE_URL` or `FRONTEND_URL` with the same URL as `NEXT_PUBLIC_SITE_URL` in Netlify.
+  - Mark non-secret public strings (`NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`) appropriately, and keep all 10 secret keys (`SUPABASE_SERVICE_ROLE_KEY`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`, `SHIPROCKET_PASSWORD`, `SHIPROCKET_WEBHOOK_TOKEN`, `RESEND_API_KEY`, `WHATSAPP_ACCESS_TOKEN`, `ADMIN_PASSWORD`, `CRON_SECRET`) strictly server-side in Netlify Site Settings (with "Contains secret values" enabled, scoped to Runtime/Functions).
 - **Required for Live/Test Razorpay:** `INTEGRATION_MODE=sandbox`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`.
 - **Required for Live/Sandbox Shiprocket:** `SHIPROCKET_EMAIL`, `SHIPROCKET_PASSWORD`, `SHIPROCKET_PICKUP_LOCATION`, `SHIPROCKET_PICKUP_PINCODE=400095`, `SHIPROCKET_WEBHOOK_TOKEN`.
 - **Required for Serverless Transactional Email:** `RESEND_API_KEY`, `EMAIL_FROM_ADDRESS`, `EMAIL_FROM_NAME`.

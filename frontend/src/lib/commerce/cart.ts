@@ -1,5 +1,5 @@
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
-import { getServerConfig } from "@/lib/env";
+import { getCommerceConfig } from "@/lib/env";
 
 export interface SerializedCartItem {
   id: number;
@@ -90,7 +90,7 @@ export async function getOrCreateCart(
 }
 
 export async function serializeCart(sessionToken: string, customerId?: number | null): Promise<SerializedCart> {
-  const cfg = getServerConfig();
+  const commerce = getCommerceConfig();
   const db = getSupabaseAdmin();
   const cart = await getOrCreateCart(sessionToken, customerId);
 
@@ -179,9 +179,9 @@ export async function serializeCart(sessionToken: string, customerId?: number | 
   }
 
   subtotal = Math.round(subtotal * 100) / 100;
-  const freeThreshold = cfg.commerce.freeShippingThreshold;
+  const freeThreshold = commerce.freeShippingThreshold;
   const estShipping =
-    subtotal === 0 || subtotal >= freeThreshold ? 0 : cfg.commerce.flatShippingFee;
+    subtotal === 0 || subtotal >= freeThreshold ? 0 : commerce.flatShippingFee;
 
   return {
     id: cart.id,
