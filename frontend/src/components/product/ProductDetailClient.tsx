@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { Check, ChevronDown, Maximize2, ShieldCheck, ShoppingBag, Star, Truck, X } from "lucide-react";
+import { Check, ChevronDown, Heart, Maximize2, ShieldCheck, ShoppingBag, Star, Truck, X } from "lucide-react";
 import { Product } from "@/lib/types";
 import { apiFetch } from "@/lib/api";
 import { useCartStore } from "@/lib/cart-store";
@@ -53,6 +53,8 @@ export function ProductDetailClient({
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
+  const [wishlistMsg, setWishlistMsg] = useState<string | null>(null);
+  const [wishlisted, setWishlisted] = useState(false);
 
   // Review form
   const [reviews] = useState<ReviewItem[]>(initialReviews);
@@ -83,6 +85,28 @@ export function ProductDetailClient({
       }
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function handleToggleWishlist() {
+    setWishlistMsg(null);
+    const tok = typeof window !== "undefined" ? window.localStorage.getItem("azrance_customer_token") : null;
+    try {
+      if (wishlisted) {
+        await apiFetch(`/auth/wishlist?product_id=${product.id}`, { method: "DELETE" }, tok);
+        setWishlisted(false);
+        setWishlistMsg("Removed from your wishlist.");
+      } else {
+        await apiFetch(
+          "/auth/wishlist",
+          { method: "POST", body: JSON.stringify({ product_id: product.id }) },
+          tok
+        );
+        setWishlisted(true);
+        setWishlistMsg("Saved to your wishlist.");
+      }
+    } catch {
+      setWishlistMsg("Sign in on My Account to save fragrances to your wishlist.");
     }
   }
 
@@ -277,14 +301,29 @@ export function ProductDetailClient({
                 </button>
               </div>
 
-              <button
-                type="button"
-                disabled={busy || (variant?.available_stock ?? 0) <= 0}
-                onClick={() => handleAddToBag(true)}
-                className="w-full min-h-[48px] border border-gold text-gold py-3.5 text-xs tracking-luxury uppercase hover:bg-gold hover:text-obsidian transition-colors disabled:opacity-50"
-              >
-                Buy Now — Express Checkout
-              </button>
+              <div className="flex gap-3">
+                <button
+                  type="button"
+                  disabled={busy || (variant?.available_stock ?? 0) <= 0}
+                  onClick={() => handleAddToBag(true)}
+                  className="flex-1 min-h-[48px] border border-gold text-gold py-3.5 text-xs tracking-luxury uppercase hover:bg-gold hover:text-obsidian transition-colors disabled:opacity-50"
+                >
+                  Buy Now — Express Checkout
+                </button>
+                <button
+                  type="button"
+                  aria-label="Save to wishlist"
+                  onClick={handleToggleWishlist}
+                  className={`min-h-[48px] px-4 border transition-colors flex items-center justify-center ${
+                    wishlisted
+                      ? "border-gold bg-gold/15 text-gold"
+                      : "border-white/20 text-ivory/80 hover:border-gold hover:text-gold"
+                  }`}
+                >
+                  <Heart className={`w-4 h-4 ${wishlisted ? "fill-gold" : ""}`} />
+                </button>
+              </div>
+              {wishlistMsg && <p className="text-xs text-gold">{wishlistMsg}</p>}
             </div>
 
             {/* Specifications Grid */}

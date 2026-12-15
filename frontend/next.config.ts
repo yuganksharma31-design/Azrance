@@ -7,9 +7,22 @@ const nextConfig: NextConfig = {
       { protocol: "https", hostname: "azrance.netlify.app" },
       { protocol: "https", hostname: "azrance.com" },
       { protocol: "https", hostname: "cdn.shopify.com" },
-      { protocol: "https", hostname: "**.onrender.com" },
+      { protocol: "https", hostname: "**.supabase.co" },
       { protocol: "http", hostname: "localhost" },
     ],
+  },
+  async headers() {
+    return [
+      {
+        source: "/(.*)",
+        headers: [
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+        ],
+      },
+    ];
   },
 };
 

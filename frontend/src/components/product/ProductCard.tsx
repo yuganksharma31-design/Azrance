@@ -22,6 +22,7 @@ export function ProductCard({ product }: ProductCardProps) {
   const primaryImage = product.images[0]?.image_url || "/images/azrance/products/blue-intense-1.jpg";
   const price = primaryVariant?.price ?? 799;
   const compare = primaryVariant?.compare_at_price;
+  const inStock = (primaryVariant?.available_stock ?? 0) > 0;
   const discountPct =
     compare && compare > price ? Math.round(((compare - price) / compare) * 100) : 0;
 
@@ -91,12 +92,12 @@ export function ProductCard({ product }: ProductCardProps) {
             </button>
             <button
               type="button"
-              disabled={adding || (primaryVariant?.available_stock ?? 0) <= 0}
+              disabled={adding || !inStock}
               onClick={handleAdd}
               className="flex-1 bg-gold text-obsidian py-2 sm:py-2.5 text-[9px] sm:text-[10px] tracking-wider uppercase font-semibold hover:bg-gold-light flex items-center justify-center gap-1 disabled:opacity-50"
             >
               <ShoppingBag className="w-3.5 h-3.5" />
-              {adding ? "Adding..." : "Add to Bag"}
+              {adding ? "Adding..." : inStock ? "Add to Bag" : "Out of Stock"}
             </button>
           </div>
         </Link>
@@ -187,14 +188,18 @@ export function ProductCard({ product }: ProductCardProps) {
               <div className="space-y-2 pt-4">
                 <button
                   type="button"
-                  disabled={adding}
+                  disabled={adding || !inStock}
                   onClick={async (e) => {
                     await handleAdd(e);
                     setQuickView(false);
                   }}
-                  className="w-full bg-gold text-obsidian py-3 text-xs tracking-luxury uppercase font-semibold hover:bg-gold-light transition-colors"
+                  className="w-full bg-gold text-obsidian py-3 text-xs tracking-luxury uppercase font-semibold hover:bg-gold-light transition-colors disabled:opacity-50"
                 >
-                  {adding ? "Adding..." : `Add ${primaryVariant?.size_label || "50 ml"} to Bag`}
+                  {adding
+                    ? "Adding..."
+                    : inStock
+                    ? `Add ${primaryVariant?.size_label || "50 ml"} to Bag`
+                    : "Currently Out of Stock"}
                 </button>
                 <Link
                   href={`/products/${product.slug}`}

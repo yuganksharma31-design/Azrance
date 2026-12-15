@@ -2,38 +2,26 @@ import React from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ProductDetailClient } from "@/components/product/ProductDetailClient";
-import { Product } from "@/lib/types";
-import { FALLBACK_PRODUCTS } from "@/lib/fallback-catalog";
+import {
+  getApprovedProductReviews,
+  getCatalogueProduct,
+  getCatalogueProducts,
+} from "@/lib/supabase/catalogue";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://azrance.netlify.app";
 
-async function fetchProduct(slug: string): Promise<{ product: Product; related: Product[]; reviews: any[] } | null> {
-  try {
-    const res = await fetch(`${API_BASE}/products/${slug}`, {
-      cache: "no-store",
-      signal: AbortSignal.timeout(4000),
-    });
-    if (!res.ok) return null;
-    const data = await res.json();
-    const revRes = await fetch(`${API_BASE}/products/${slug}/reviews`, {
-      cache: "no-store",
-      signal: AbortSignal.timeout(4000),
-    });
-    const revData = revRes.ok ? await revRes.json() : { reviews: [] };
-    return { product: data.product, related: data.related || [], reviews: revData.reviews || [] };
-  } catch {
-    const found = FALLBACK_PRODUCTS.find((p) => p.slug === slug);
-    if (!found) return null;
-    const sameCategory = FALLBACK_PRODUCTS.filter(
-      (p) => p.slug !== slug && p.category === found.category
-    );
-    const others = FALLBACK_PRODUCTS.filter(
-      (p) => p.slug !== slug && p.category !== found.category
-    );
-    const related = [...sameCategory, ...others].slice(0, 4);
-    return { product: found, related, reviews: [] };
-  }
+async function fetchProduct(slug: string) {
+  const product = await getCatalogueProduct(slug);
+  if (!product) return null;
+  const [allProducts, reviews] = await Promise.all([
+    getCatalogueProducts(),
+    getApprovedProductReviews(slug),
+  ]);
+  const related = allProducts
+    .filter((item) => item.slug !== product.slug && item.category === product.category)
+    .concat(allProducts.filter((item) => item.slug !== product.slug && item.category !== product.category))
+    .slice(0, 4);
+  return { product, related, reviews };
 }
 
 export async function generateMetadata({
@@ -44,14 +32,14 @@ export async function generateMetadata({
   const { slug } = await params;
   const data = await fetchProduct(slug);
   if (!data) return { title: "Fragrance Not Found" };
-  const p = data.product;
+  const p = data.product as typeof data.product & { meta_title?: string | null; meta_description?: string | null };
   return {
-    title: p.name,
-    description: p.short_description,
+    title: p.meta_title || p.name,
+    description: p.meta_description || p.short_description,
     alternates: { canonical: `${SITE_URL}/products/${p.slug}` },
     openGraph: {
-      title: `${p.name} — AZRANCE Eau De Parfum`,
-      description: p.short_description,
+      title: p.meta_title || `${p.name} — AZRANCE Eau De Parfum`,
+      description: p.meta_description || p.short_description,
       images: p.images[0]?.image_url ? [p.images[0].image_url] : [],
     },
   };
@@ -86,6 +74,15 @@ export default async function ProductPage({
           : "https://schema.org/OutOfStock",
       url: `${SITE_URL}/products/${p.slug}`,
     },
+    ...(p.review_count > 0
+      ? {
+          aggregateRating: {
+            "@type": "AggregateRating",
+            ratingValue: p.average_rating,
+            reviewCount: p.review_count,
+          },
+        }
+      : {}),
   };
 
   return (

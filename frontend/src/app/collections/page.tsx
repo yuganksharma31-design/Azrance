@@ -1,84 +1,47 @@
 import React from "react";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Search } from "lucide-react";
-import { Product } from "@/lib/types";
+import { getCatalogueProducts } from "@/lib/supabase/catalogue";
 import { ProductCard } from "@/components/product/ProductCard";
-import { FALLBACK_PRODUCTS } from "@/lib/fallback-catalog";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://azrance.netlify.app";
 
-export const metadata = {
+export const metadata: Metadata = {
   title: "Perfume Collection",
   description:
     "Explore AZRANCE Eau De Parfum fragrances for Him, for Her, Unisex, and Beyond The Boundaries.",
+  alternates: { canonical: `${SITE_URL}/collections` },
 };
 
-function matchesFallback(
-  p: Product,
-  params: { category?: string; collection?: string; bestseller?: string; search?: string }
-): boolean {
-  if (params.category && p.category.toLowerCase() !== params.category.toLowerCase()) {
-    return false;
-  }
-  if (params.collection && p.collection_name.toLowerCase() !== params.collection.toLowerCase()) {
-    return false;
-  }
-  if (params.bestseller === "true" && !p.is_bestseller) {
-    return false;
-  }
-  if (params.search && params.search.trim()) {
-    const q = params.search.trim().toLowerCase();
-    const slugQ = q.replace(/\s+/g, "-");
-    const noteNames = [...p.top_notes, ...p.heart_notes, ...p.base_notes]
-      .map((n) => n.name.toLowerCase())
-      .join(" ");
-    const haystack = [
-      p.name,
-      p.slug,
-      p.subtitle || "",
-      p.inspired_by || "",
-      p.category,
-      p.collection_name,
-      p.scent_family,
-      p.short_description,
-      noteNames,
-    ]
-      .join(" ")
-      .toLowerCase();
-    if (!haystack.includes(q) && !p.slug.toLowerCase().includes(slugQ)) {
-      return false;
-    }
-  }
-  return true;
-}
+export const dynamic = "force-dynamic";
 
 export default async function CollectionsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ category?: string; collection?: string; bestseller?: string; search?: string }>;
+  searchParams: Promise<{
+    category?: string;
+    collection?: string;
+    bestseller?: string;
+    search?: string;
+    scent_family?: string;
+    sort?: string;
+  }>;
 }) {
   const params = await searchParams;
-  const qs = new URLSearchParams();
-  if (params.category) qs.set("category", params.category);
-  if (params.collection) qs.set("collection", params.collection);
-  if (params.bestseller) qs.set("bestseller", params.bestseller);
-  if (params.search) qs.set("search", params.search);
+  const [products, allProducts] = await Promise.all([
+    getCatalogueProducts({
+      category: params.category,
+      collection: params.collection,
+      bestseller: params.bestseller,
+      search: params.search,
+      scentFamily: params.scent_family,
+      sort: params.sort,
+    }),
+    getCatalogueProducts(),
+  ]);
 
-  let products: Product[] = [];
-  try {
-    const res = await fetch(`${API_BASE}/products?${qs.toString()}`, {
-      cache: "no-store",
-      signal: AbortSignal.timeout(4000),
-    });
-    if (res.ok) {
-      const json = await res.json();
-      products = json.products || [];
-    } else {
-      products = FALLBACK_PRODUCTS.filter((p) => matchesFallback(p, params));
-    }
-  } catch {
-    products = FALLBACK_PRODUCTS.filter((p) => matchesFallback(p, params));
-  }
+  const scentFamilies = Array.from(new Set(allProducts.map((p) => p.scent_family))).sort();
 
   const activeTitle = params.search
     ? `Search: "${params.search}"`
@@ -96,7 +59,12 @@ export default async function CollectionsPage({
     {
       label: "All",
       href: "/collections",
-      active: !params.category && !params.collection && !params.bestseller && !params.search,
+      active:
+        !params.category &&
+        !params.collection &&
+        !params.bestseller &&
+        !params.search &&
+        !params.scent_family,
     },
     {
       label: "Men's (For Him)",
@@ -140,8 +108,11 @@ export default async function CollectionsPage({
               </p>
             </div>
 
-            <form action="/collections" method="GET" className="flex w-full lg:w-80 gap-2">
-              <div className="relative flex-1">
+            <form action="/collections" method="GET" className="flex flex-wrap w-full lg:w-auto gap-2">
+              {params.category && <input type="hidden" name="category" value={params.category} />}
+              {params.collection && <input type="hidden" name="collection" value={params.collection} />}
+              {params.bestseller && <input type="hidden" name="bestseller" value={params.bestseller} />}
+              <div className="relative flex-1 min-w-[200px]">
                 <Search className="w-4 h-4 text-gold/70 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="search"
@@ -152,11 +123,37 @@ export default async function CollectionsPage({
                   className="w-full bg-charcoal border border-gold/25 pl-9 pr-3 py-2.5 text-xs text-ivory placeholder:text-muted focus:outline-none focus:border-gold"
                 />
               </div>
+              <select
+                name="scent_family"
+                defaultValue={params.scent_family || ""}
+                aria-label="Filter by scent family"
+                className="bg-charcoal border border-gold/25 px-3 py-2.5 text-xs text-ivory focus:outline-none focus:border-gold"
+              >
+                <option value="">All Scent Families</option>
+                {scentFamilies.map((sf) => (
+                  <option key={sf} value={sf}>
+                    {sf}
+                  </option>
+                ))}
+              </select>
+              <select
+                name="sort"
+                defaultValue={params.sort || ""}
+                aria-label="Sort fragrances"
+                className="bg-charcoal border border-gold/25 px-3 py-2.5 text-xs text-ivory focus:outline-none focus:border-gold"
+              >
+                <option value="">Sort: Alphabetical</option>
+                <option value="bestseller">Sort: Best Sellers</option>
+                <option value="newest">Sort: New Arrivals</option>
+                <option value="price_asc">Price: Low to High</option>
+                <option value="price_desc">Price: High to Low</option>
+                <option value="rating">Sort: Highest Rated</option>
+              </select>
               <button
                 type="submit"
                 className="bg-gold text-obsidian px-4 py-2.5 text-[11px] tracking-luxury uppercase font-semibold hover:bg-gold-light transition-colors shrink-0"
               >
-                Search
+                Apply
               </button>
             </form>
           </div>

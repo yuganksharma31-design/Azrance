@@ -14,6 +14,9 @@ export default function OrderTrackingPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [returnReason, setReturnReason] = useState("");
+  const [returnItemId, setReturnItemId] = useState<number | null>(null);
+  const [cancelReason, setCancelReason] = useState("");
+  const [showCancel, setShowCancel] = useState(false);
   const [actionMsg, setActionMsg] = useState<string | null>(null);
 
   async function loadOrder() {
@@ -21,6 +24,8 @@ export default function OrderTrackingPage() {
     try {
       const res = await apiFetch<{ order: any }>(`/orders/${orderNumber}`);
       setOrder(res.order);
+      const firstReturnable = (res.order?.items || []).find((it: any) => it.is_returnable);
+      if (firstReturnable) setReturnItemId(firstReturnable.id);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Order not found");
     } finally {
@@ -32,18 +37,42 @@ export default function OrderTrackingPage() {
     loadOrder();
   }, [orderNumber]);
 
+  async function handleCancelOrder(e: React.FormEvent) {
+    e.preventDefault();
+    if (!order) return;
+    setActionMsg(null);
+    try {
+      const res = await apiFetch<{ order_status: string }>(
+        `/orders/${order.order_number}/cancel`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            email: order.customer_email,
+            reason: cancelReason || "Cancelled by customer",
+          }),
+        }
+      );
+      setActionMsg(`Order cancelled (${res.order_status}).`);
+      setShowCancel(false);
+      loadOrder();
+    } catch (err) {
+      setActionMsg(err instanceof Error ? err.message : "Could not cancel order");
+    }
+  }
+
   async function handleReturnRequest(e: React.FormEvent) {
     e.preventDefault();
     if (!order || !order.items?.length) return;
     setActionMsg(null);
     try {
+      const selectedItemId = returnItemId ?? order.items[0].id;
       const res = await apiFetch<{ rma_number: string; status: string }>("/returns", {
         method: "POST",
         body: JSON.stringify({
           order_number: order.order_number,
           email: order.customer_email,
           reason: returnReason,
-          items: [{ order_item_id: order.items[0].id, quantity: 1 }],
+          items: [{ order_item_id: selectedItemId, quantity: 1 }],
         }),
       });
       setActionMsg(`Return requested: ${res.rma_number} (${res.status})`);
@@ -293,6 +322,41 @@ export default function OrderTrackingPage() {
           </div>
         </div>
 
+        {/* Pre-dispatch cancellation */}
+        {["Pending Payment", "Payment Failed", "Confirmed", "Processing"].includes(order.order_status) &&
+          !["shipped", "in_transit", "out_for_delivery", "delivered"].includes(order.shipping_status) && (
+            <div className="p-5 bg-onyx border border-white/10 space-y-3">
+              <div className="flex items-center justify-between">
+                <p className="text-xs text-muted">Need to cancel before dispatch?</p>
+                <button
+                  type="button"
+                  onClick={() => setShowCancel((v) => !v)}
+                  className="text-xs text-red-300 border border-red-400/40 px-3 py-1.5 uppercase"
+                >
+                  {showCancel ? "Keep Order" : "Cancel Order"}
+                </button>
+              </div>
+              {showCancel && (
+                <form onSubmit={handleCancelOrder} className="flex flex-col sm:flex-row gap-3">
+                  <input
+                    type="text"
+                    required
+                    placeholder="Reason for cancellation..."
+                    value={cancelReason}
+                    onChange={(e) => setCancelReason(e.target.value)}
+                    className="flex-1 bg-charcoal border border-white/15 px-3 py-2 text-xs"
+                  />
+                  <button
+                    type="submit"
+                    className="bg-red-500/80 text-white px-5 py-2 text-xs uppercase font-semibold"
+                  >
+                    Confirm Cancellation
+                  </button>
+                </form>
+              )}
+            </div>
+          )}
+
         {/* Return Request (shown if delivered) */}
         {order.order_status === "Delivered" && (
           <form onSubmit={handleReturnRequest} className="p-6 bg-onyx border border-gold/25 space-y-4">
@@ -304,6 +368,19 @@ export default function OrderTrackingPage() {
               Only unopened, unused 50 ml fragrances in original sealed packaging qualify within 5
               days of delivery. 8 ml paid testers are non-returnable.
             </p>
+            {order.items?.length > 1 && (
+              <select
+                value={returnItemId ?? order.items[0].id}
+                onChange={(e) => setReturnItemId(Number(e.target.value))}
+                className="w-full bg-charcoal border border-white/15 px-3 py-2.5 text-sm"
+              >
+                {order.items.map((it: any) => (
+                  <option key={it.id} value={it.id}>
+                    {it.product_name} ({it.variant_label}) {it.is_returnable ? "" : "— Non-returnable"}
+                  </option>
+                ))}
+              </select>
+            )}
             <textarea
               required
               minLength={5}

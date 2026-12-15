@@ -26,6 +26,7 @@ export default function CheckoutPage() {
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [whatsappOptIn, setWhatsappOptIn] = useState(true);
+  const [savedAddresses, setSavedAddresses] = useState<any[]>([]);
 
   // Step 2: Address
   const [house, setHouse] = useState("");
@@ -60,6 +61,30 @@ export default function CheckoutPage() {
 
   useEffect(() => {
     fetchCart();
+    const tok = typeof window !== "undefined" ? window.localStorage.getItem("azrance_customer_token") : null;
+    apiFetch<any>("/auth/me", {}, tok)
+      .then((me) => {
+        if (me?.email) {
+          setFullName((prev) => prev || me.full_name || "");
+          setEmail((prev) => prev || me.email || "");
+          setPhone((prev) => prev || me.phone || "");
+          if (Array.isArray(me.addresses) && me.addresses.length > 0) {
+            setSavedAddresses(me.addresses);
+            const def = me.addresses.find((a: any) => a.is_default) || me.addresses[0];
+            if (def) {
+              setHouse((prev) => prev || def.house_building || "");
+              setStreet((prev) => prev || def.street || "");
+              setLandmark((prev) => prev || def.landmark || "");
+              setCity((prev) => prev || def.city || "");
+              setStateName((prev) => prev || def.state || "");
+              setPincode((prev) => prev || def.pincode || "");
+            }
+          }
+        }
+      })
+      .catch(() => {
+        // Guest checkout is supported
+      });
   }, [fetchCart]);
 
   const authToken = useMemo(
@@ -374,6 +399,27 @@ export default function CheckoutPage() {
                       Edit Details
                     </button>
                   </div>
+                  {savedAddresses.length > 0 && (
+                    <div className="flex flex-wrap gap-2">
+                      {savedAddresses.map((addr) => (
+                        <button
+                          key={addr.id}
+                          type="button"
+                          onClick={() => {
+                            setHouse(addr.house_building || "");
+                            setStreet(addr.street || "");
+                            setLandmark(addr.landmark || "");
+                            setCity(addr.city || "");
+                            setStateName(addr.state || "");
+                            setPincode(addr.pincode || "");
+                          }}
+                          className="text-left text-[11px] px-3 py-2 border border-gold/30 bg-charcoal/70 hover:border-gold"
+                        >
+                          Use: {addr.house_building}, {addr.city} ({addr.pincode})
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <input
                       type="text"
