@@ -1,0 +1,55 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: azrance-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: azrance
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-azrance_dev_password}
+      POSTGRES_DB: azrance_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - azrance_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U azrance -d azrance_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: azrance-backend
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://azrance:${POSTGRES_PASSWORD:-azrance_dev_password}@postgres:5432/azrance_db
+      SYNC_DATABASE_URL: postgresql+psycopg2://azrance:${POSTGRES_PASSWORD:-azrance_dev_password}@postgres:5432/azrance_db
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: >
+      sh -c "alembic upgrade head && python -m app.seed.init_db && uvicorn app.main:app --host 0.0.0.0 --port 8000"
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: azrance-frontend
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:8000/api/v1
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+
+volumes:
+  azrance_pgdata:

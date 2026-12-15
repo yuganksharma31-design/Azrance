@@ -1,0 +1,91 @@
+
+# ==============================
+# PYTHON
+# ==============================
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# ==============================
+# DATABASES
+# ==============================
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal
+
+# ==============================
+# NODE / NEXT.JS
+# ==============================
+node_modules/
+.next/
+out/
+.vercel/
+.turbo/
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# ==============================
+# ENVIRONMENT & SECRETS
+# ==============================
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+
+# ==============================
+# UPLOADS & LOGS
+# ==============================
+backend/uploads/
+uploads/
+logs/
+backups/
+*.log
+
+# ==============================
+# DEPLOYMENT ARCHIVES
+# ==============================
+*.zip
+*.tar
+*.tar.gz
+
+# ==============================
+# EDITOR / SYSTEM FILES
+# ==============================
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ==============================
+# BUILD / CACHE
+# ==============================
+dist/
+build/
+coverage/
+htmlcov/
+```
+
+## Next step
+
+Save the file, then run these commands in Codespaces:
+
+```bash
+rm -f azrance-deployment.zip
+git status --short
+```
+
+Paste the output here.
+
+**Important:** `.gitignore` only prevents untracked files from being added. We'll still check for exposed API keys and secrets in your source files before committing.

@@ -1,0 +1,50 @@
+services:
+  - type: web
+    name: azrance-api
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: alembic upgrade head && python -m app.seed.init_db && python -m app.seed.update_collections && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: INTEGRATION_MODE
+        value: sandbox
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: azrance-db
+          property: connectionString
+      - key: FRONTEND_URL
+        value: https://azrance.netlify.app
+      - key: ALLOWED_ORIGINS
+        value: https://azrance.netlify.app,https://azrance.com,https://www.azrance.com,http://localhost:3000
+      - key: RAZORPAY_MODE
+        value: test
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET
+        sync: false
+      - key: SHIPROCKET_EMAIL
+        sync: false
+      - key: SHIPROCKET_PASSWORD
+        sync: false
+      - key: SHIPROCKET_PICKUP_LOCATION
+        value: Primary
+      - key: SHIPROCKET_WEBHOOK_TOKEN
+        sync: false
+      - key: ADMIN_EMAIL
+        value: admin@azrance.com
+      - key: ADMIN_PASSWORD
+        sync: false
+
+databases:
+  - name: azrance-db
+    plan: free
+    databaseName: azrance_db
+    user: azrance

@@ -1,0 +1,79 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-obsidian: #080808;
+  --bg-onyx: #111111;
+  --bg-charcoal: #191919;
+  --gold: #C9A96E;
+  --ivory: #F4EFE7;
+  --muted: #858585;
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: #080808;
+  color: #F4EFE7;
+}
+
+body {
+  background-color: #080808;
+  color: #F4EFE7;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background-color: #C6A66B;
+  color: #080808;
+}
+
+/* Luxury gold hairline divider */
+.gold-hairline {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(198, 166, 107, 0.55), transparent);
+}
+
+/* Subtle metallic text sheen */
+.gold-shimmer-text {
+  background: linear-gradient(120deg, #C6A66B 0%, #F4EFE7 48%, #C6A66B 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Reduced motion support */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+
+/* Mobile-first layout safeguards */
+*, *::before, *::after { box-sizing: border-box; }
+html, body { width: 100%; max-width: 100%; }
+body { min-width: 320px; }
+img, video, canvas, svg { max-width: 100%; }
+button, input, select, textarea { max-width: 100%; }
+input, select, textarea { min-width: 0; }
+
+@media (max-width: 639px) {
+  body { overflow-x: clip; }
+  main { min-width: 0; }
+  h1 { overflow-wrap: anywhere; }
+  section { scroll-margin-top: 76px; }
+  /* Keep long labels and product details inside narrow screens. */
+  p, a, span, label { overflow-wrap: break-word; }
+  .tracking-luxury { letter-spacing: .16em; }
+}
+
+@media (max-width: 380px) {
+  .font-serif { letter-spacing: -0.015em; }
+}
