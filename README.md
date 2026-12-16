@@ -28,7 +28,7 @@ npm run dev
 
 Open:
 - Storefront: `http://localhost:3000`
-- Admin Dashboard: `http://localhost:3000/admin` (default bootstrap credentials in `.env.example`: `admin@azrance.com` / `ChangeMe!Azrance2026` — change immediately in production)
+- Admin Dashboard: `http://localhost:3000/admin` (configure `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `frontend/.env.local` using `frontend/.env.example`)
 - API Docs (Swagger/OpenAPI): `http://localhost:8000/docs`
 
 ### 3. Production Deployment (Docker + PostgreSQL 16)
