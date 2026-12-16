@@ -8,7 +8,7 @@ try {
     `npx tsc tests/commerce.test.ts --outDir "${tmpDir}" --module commonjs --moduleResolution node --target ES2020 --esModuleInterop --skipLibCheck`,
     { stdio: "inherit" }
   );
-  execSync(`node --test "${resolve(tmpDir, "tests/commerce.test.js")}"`, {
+  execSync(`node --conditions=react-server --test "${resolve(tmpDir, "tests/commerce.test.js")}"`, {
     stdio: "inherit",
   });
 } finally {

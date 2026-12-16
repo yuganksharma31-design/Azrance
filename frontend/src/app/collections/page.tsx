@@ -4,8 +4,9 @@ import Link from "next/link";
 import { Search } from "lucide-react";
 import { getCatalogueProducts } from "@/lib/supabase/catalogue";
 import { ProductCard } from "@/components/product/ProductCard";
+import { publicConfig } from "@/lib/public-config";
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://azrance.netlify.app";
+const SITE_URL = publicConfig.siteUrl;
 
 export const metadata: Metadata = {
   title: "Perfume Collection",

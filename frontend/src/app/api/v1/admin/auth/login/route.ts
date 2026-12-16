@@ -7,9 +7,9 @@ import { cleanEmail } from "@/lib/commerce/validation";
 export const dynamic = "force-dynamic";
 
 async function maybeBootstrapInitialAdmin(email: string, password: string) {
-  const envEmail = (process.env.ADMIN_EMAIL || "").trim().toLowerCase();
-  const envPass = process.env.ADMIN_PASSWORD || "";
-  const envName = (process.env.ADMIN_FULL_NAME || "AZRANCE Super Admin").trim();
+  const envEmail = (process.env["ADMIN_EMAIL"] || "").trim().toLowerCase();
+  const envPass = process.env["ADMIN_PASSWORD"] || "";
+  const envName = (process.env["ADMIN_FULL_NAME"] || "Store Administrator").trim();
 
   if (!envEmail || !envPass || email !== envEmail || password !== envPass) {
     return;

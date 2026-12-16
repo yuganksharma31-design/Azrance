@@ -4,10 +4,11 @@ import "./globals.css";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { CartDrawer } from "@/components/layout/CartDrawer";
+import { publicConfig } from "@/lib/public-config";
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://azrance.netlify.app";
-const GA_ID = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID;
-const GSC_TOKEN = process.env.NEXT_PUBLIC_GSC_VERIFICATION;
+const SITE_URL = publicConfig.siteUrl;
+const GA_ID = publicConfig.gaMeasurementId;
+const GSC_TOKEN = publicConfig.gscVerification;
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),

@@ -1,3 +1,4 @@
+import "server-only";
 import crypto from "node:crypto";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { getEmailConfig, getSiteUrl, getWhatsappConfig } from "@/lib/env";

@@ -1,3 +1,4 @@
+import "server-only";
 import { NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";

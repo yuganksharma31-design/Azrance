@@ -1,3 +1,4 @@
+import "server-only";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { getCommerceConfig } from "@/lib/env";
 

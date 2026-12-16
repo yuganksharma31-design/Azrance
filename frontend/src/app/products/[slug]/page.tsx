@@ -7,8 +7,9 @@ import {
   getCatalogueProduct,
   getCatalogueProducts,
 } from "@/lib/supabase/catalogue";
+import { publicConfig } from "@/lib/public-config";
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://azrance.netlify.app";
+const SITE_URL = publicConfig.siteUrl;
 
 async function fetchProduct(slug: string) {
   const product = await getCatalogueProduct(slug);

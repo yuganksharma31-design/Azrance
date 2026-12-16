@@ -1,12 +1,8 @@
+import "server-only";
 import crypto from "node:crypto";
 
 // Server-only runtime environment configuration for AZRANCE Next.js App Router & Netlify Functions.
-// Uses dynamic bracket lookup and focused per-integration getters so secrets are only read at runtime
-// and never embedded into client bundles, static pages, or unrelated server chunks.
-
-if (typeof window !== "undefined") {
-  throw new Error("serverEnv cannot be imported in client components");
-}
+// Never import this module from any Client Component or browser-side module.
 
 function readEnv(name: string): string {
   return (process.env[name] ?? "").trim();
@@ -49,7 +45,7 @@ export function getRazorpayConfig() {
 
   return {
     mode,
-    keyId: hasRealCredentials ? keyId : "rzp_test_mock_azrance",
+    keyId: hasRealCredentials ? keyId : "mock_checkout_key",
     keySecret: hasRealCredentials ? keySecret : getEphemeralMockSecret(),
     webhookSecret: !isPlaceholder(webhookSecret) ? webhookSecret : getEphemeralMockSecret(),
     hasRealCredentials,
@@ -71,21 +67,20 @@ export function getShiprocketConfig() {
       ? "production"
       : "sandbox";
 
+  const dgEnv = readEnv("ALLOWED_DG_COURIERS");
+  const allowedDgCouriers = dgEnv
+    ? dgEnv.split(",").map((c) => c.trim()).filter(Boolean)
+    : ["Delhivery Surface", "Blue Dart Surface", "Xpressbees Surface", "Shadowfax Surface"];
+
   return {
     mode,
     baseUrl: (readEnv("SHIPROCKET_BASE_URL") || "https://apiv2.shiprocket.in/v1/external").replace(/\/+$/, ""),
     email,
     password,
-    pickupLocation: readEnv("SHIPROCKET_PICKUP_LOCATION") || "Primary",
-    pickupPincode: readEnv("SHIPROCKET_PICKUP_PINCODE") || "400095",
+    pickupLocation: readEnv("SHIPROCKET_PICKUP_LOCATION") || "DefaultWarehouse",
+    pickupPincode: readEnv("SHIPROCKET_PICKUP_PINCODE") || "400001",
     webhookToken: !isPlaceholder(webhookToken) ? webhookToken : "",
-    allowedDgCouriers: (
-      readEnv("ALLOWED_DG_COURIERS") ||
-      "Delhivery Surface,Blue Dart Surface,Xpressbees Surface,Shadowfax Surface"
-    )
-      .split(",")
-      .map((c) => c.trim())
-      .filter(Boolean),
+    allowedDgCouriers,
     hasRealCredentials,
   };
 }
@@ -96,14 +91,19 @@ export function getEmailConfig() {
   const port = Number(readEnv("EMAIL_PORT") || "587") || 587;
   const user = readEnv("EMAIL_USERNAME");
   const pass = readEnv("EMAIL_PASSWORD");
-  const configured = !isPlaceholder(resendKey) || (!isPlaceholder(host) && !isPlaceholder(user) && !isPlaceholder(pass));
+  const configured =
+    !isPlaceholder(resendKey) || (!isPlaceholder(host) && !isPlaceholder(user) && !isPlaceholder(pass));
 
   return {
     configured,
-    provider: !isPlaceholder(resendKey) ? ("resend" as const) : configured ? ("smtp" as const) : ("mock" as const),
+    provider: !isPlaceholder(resendKey)
+      ? ("resend" as const)
+      : configured
+      ? ("smtp" as const)
+      : ("mock" as const),
     resendApiKey: resendKey,
-    fromAddress: readEnv("EMAIL_FROM_ADDRESS") || "orders@azrance.com",
-    fromName: readEnv("EMAIL_FROM_NAME") || "AZRANCE",
+    fromAddress: readEnv("EMAIL_FROM_ADDRESS") || "noreply@example.com",
+    fromName: readEnv("EMAIL_FROM_NAME") || "AZRANCE Store",
     port,
   };
 }
@@ -116,8 +116,8 @@ export function getWhatsappConfig() {
     accessToken,
     phoneNumberId,
     apiVersion: readEnv("WHATSAPP_API_VERSION") || "v21.0",
-    orderTemplate: readEnv("WHATSAPP_ORDER_TEMPLATE") || "azrance_order_confirmation",
-    shippingTemplate: readEnv("WHATSAPP_SHIPPING_TEMPLATE") || "azrance_shipping_update",
+    orderTemplate: readEnv("WHATSAPP_ORDER_TEMPLATE") || "order_confirmation",
+    shippingTemplate: readEnv("WHATSAPP_SHIPPING_TEMPLATE") || "shipping_update",
   };
 }
 

@@ -1,8 +1,5 @@
+import "server-only";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-
-if (typeof window !== "undefined") {
-  throw new Error("supabaseAdmin must never be imported in browser code");
-}
 
 let cachedAdmin: SupabaseClient | null = null;
 

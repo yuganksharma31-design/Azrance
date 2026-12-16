@@ -1,7 +1,8 @@
 import type { MetadataRoute } from "next";
 import { createClient } from "@/lib/supabase/server";
+import { publicConfig } from "@/lib/public-config";
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://azrance.netlify.app";
+const SITE_URL = publicConfig.siteUrl;
 
 export const dynamic = "force-dynamic";
 
