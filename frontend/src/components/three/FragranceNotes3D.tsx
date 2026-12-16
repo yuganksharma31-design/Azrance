@@ -177,7 +177,7 @@ function PyramidCanvasScene({
           />
         ))}
 
-      <ContactShadows position={[0, -1.65, 0]} opacity={0.6} scale={10} blur={2.4} far={4} color="#000000" />
+      <ContactShadows position={[0, -1.65, 0]} frames={1} opacity={0.6} scale={10} blur={2.4} far={4} color="#000000" />
 
       <OrbitControls
         ref={controlsRef}
@@ -218,11 +218,29 @@ export function FragranceNotes3D({
   selectedNote,
   onSelectNote,
 }: FragranceNotes3DProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [inView, setInView] = useState(false);
   const [webglOk, setWebglOk] = useState(true);
   const [isMobile, setIsMobile] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [exploreBottle, setExploreBottle] = useState(false);
   const [resetSignal, setResetSignal] = useState(0);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") {
+      setInView(true);
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        setInView(Boolean(entries[0]?.isIntersecting));
+      },
+      { rootMargin: "200px 0px" }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
 
   useEffect(() => {
     setWebglOk(checkWebGL());
@@ -254,12 +272,13 @@ export function FragranceNotes3D({
   }
 
   return (
-    <div className="w-full h-[400px] sm:h-[480px] lg:h-[540px] relative border border-gold/25 bg-obsidian overflow-hidden">
+    <div ref={containerRef} className="w-full h-[400px] sm:h-[480px] lg:h-[540px] relative border border-gold/25 bg-obsidian overflow-hidden">
       <Canvas
         shadows
-        dpr={isMobile ? [1, 1.35] : [1, 2]}
+        frameloop={inView ? "always" : "demand"}
+        dpr={isMobile ? [1, 1.25] : [1, 1.5]}
         camera={{ position: [0, 0.55, isMobile ? 8.2 : 7.3], fov: 40 }}
-        gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping }}
+        gl={{ antialias: true, powerPreference: "high-performance", toneMapping: THREE.ACESFilmicToneMapping }}
       >
         <PyramidCanvasScene
           perfumeName={perfumeName}

@@ -48,14 +48,11 @@ export function Navbar() {
             <Link href="/collections?category=For%20Her" className="hover:text-gold transition-colors">
               Women&apos;s
             </Link>
-            <Link href="/collections?category=Unisex" className="hover:text-gold transition-colors">
-              Unisex
-            </Link>
             <Link
               href="/collections?collection=Beyond%20The%20Boundaries"
               className="hover:text-gold transition-colors"
             >
-              Signature
+              Beyond The Boundaries
             </Link>
             <Link href="/about" className="hover:text-gold transition-colors">
               Our Story
@@ -172,13 +169,6 @@ export function Navbar() {
               className="hover:text-gold"
             >
               For Her
-            </Link>
-            <Link
-              href="/collections?category=Unisex"
-              onClick={() => setMobileOpen(false)}
-              className="hover:text-gold"
-            >
-              Unisex Collection
             </Link>
             <Link
               href="/collections?collection=Beyond%20The%20Boundaries"

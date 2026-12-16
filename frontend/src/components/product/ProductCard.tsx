@@ -3,7 +3,6 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { motion } from "framer-motion";
 import { Eye, ShoppingBag, X } from "lucide-react";
 import { Product } from "@/lib/types";
 import { useCartStore } from "@/lib/cart-store";
@@ -16,7 +15,6 @@ export function ProductCard({ product }: ProductCardProps) {
   const { addItem } = useCartStore();
   const [quickView, setQuickView] = useState(false);
   const [adding, setAdding] = useState(false);
-  const [tilt, setTilt] = useState({ rx: 0, ry: 0 });
 
   const primaryVariant = product.variants[0];
   const primaryImage = product.images[0]?.image_url || "/images/azrance/products/blue-intense-1.jpg";
@@ -40,18 +38,8 @@ export function ProductCard({ product }: ProductCardProps) {
 
   return (
     <>
-      <motion.article
-        onMouseMove={(e) => {
-          const rect = e.currentTarget.getBoundingClientRect();
-          const px = (e.clientX - rect.left) / rect.width - 0.5;
-          const py = (e.clientY - rect.top) / rect.height - 0.5;
-          setTilt({ rx: -py * 6, ry: px * 6 });
-        }}
-        onMouseLeave={() => setTilt({ rx: 0, ry: 0 })}
-        animate={{ rotateX: tilt.rx, rotateY: tilt.ry }}
-        transition={{ type: "spring", stiffness: 220, damping: 24 }}
-        style={{ transformPerspective: 900 }}
-        className="group relative bg-onyx border border-white/10 hover:border-gold/45 transition-colors duration-500 flex flex-col"
+      <article
+        className="group relative bg-onyx border border-white/10 hover:border-gold/45 hover:-translate-y-1 transition-[transform,border-color] duration-300 ease-out flex flex-col"
       >
         <Link href={`/products/${product.slug}`} className="block relative aspect-[4/5] overflow-hidden bg-charcoal">
           <Image
@@ -129,7 +117,7 @@ export function ProductCard({ product }: ProductCardProps) {
             </span>
           </div>
         </div>
-      </motion.article>
+      </article>
 
       {/* Quick View Modal */}
       {quickView && (

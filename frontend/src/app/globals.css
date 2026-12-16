@@ -20,7 +20,7 @@ html {
 body {
   background-color: #080808;
   color: #F4EFE7;
-  overflow-x: hidden;
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
 }
 

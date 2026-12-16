@@ -1,36 +1,13 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
-import dynamic from "next/dynamic";
+import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { motion } from "framer-motion";
-import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { ArrowRight, Sparkles, Star } from "lucide-react";
 import { Product } from "@/lib/types";
 import { apiFetch } from "@/lib/api";
 import { ProductCard } from "@/components/product/ProductCard";
 import { InteractivePyramid } from "@/components/product/InteractivePyramid";
-
-gsap.registerPlugin(ScrollTrigger);
-
-const HeroScene3D = dynamic(
-  () => import("@/components/three/HeroScene3D").then((m) => m.HeroScene3D),
-  {
-    ssr: false,
-    loading: () => (
-      <div className="w-full h-full bg-obsidian flex items-center justify-center">
-        <div className="text-center space-y-3">
-          <div className="w-10 h-10 border border-gold/40 border-t-gold rounded-full animate-spin mx-auto" />
-          <p className="text-[10px] tracking-luxury uppercase text-gold/70">
-            Entering AZRANCE Atelier
-          </p>
-        </div>
-      </div>
-    ),
-  }
-);
 
 interface FeaturedReview {
   id: number;
@@ -58,10 +35,6 @@ export function HomeClient({
   products: Product[];
   featuredReviews: FeaturedReview[];
 }) {
-  const heroRef = useRef<HTMLDivElement>(null);
-  const heroTextRef = useRef<HTMLDivElement>(null);
-  const [scrollProgress, setScrollProgress] = useState(0);
-
   // Category filter state
   const [activeFilter, setActiveFilter] = useState<string>("All");
   // Interactive 3D notes selector
@@ -73,36 +46,16 @@ export function HomeClient({
   const [newsletterMsg, setNewsletterMsg] = useState<string | null>(null);
   const [newsletterBusy, setNewsletterBusy] = useState(false);
 
-  useEffect(() => {
-    const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (prefersReduced) return;
-
-    if (heroTextRef.current) {
-      gsap.fromTo(
-        heroTextRef.current.children,
-        { y: 28, opacity: 0 },
-        { y: 0, opacity: 1, duration: 1.0, stagger: 0.14, ease: "power3.out" }
-      );
-    }
-
-    const onScroll = () => {
-      if (!heroRef.current) return;
-      const rect = heroRef.current.getBoundingClientRect();
-      const prog = Math.min(1, Math.max(0, -rect.top / Math.max(1, rect.height)));
-      setScrollProgress(prog);
-    };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
-
   const filteredProducts = useMemo(() => {
     switch (activeFilter) {
       case "For Him":
         return products.filter((p) => p.category === "For Him");
       case "For Her":
         return products.filter((p) => p.category === "For Her");
-      case "Unisex":
-        return products.filter((p) => p.category === "Unisex");
+      case "Beyond The Boundaries":
+        return products.filter(
+          (p) => p.collection_name === "Beyond The Boundaries" || p.category === "Unisex"
+        );
       case "Best Sellers":
         return products.filter((p) => p.is_bestseller);
       case "New Arrivals":
@@ -143,17 +96,13 @@ export function HomeClient({
 
   return (
     <div className="bg-obsidian text-ivory overflow-x-clip">
-      {/* ==================== SECTION 1: TWO-ZONE 3D STUDIO HERO ==================== */}
+      {/* ==================== SECTION 1: TWO-ZONE EDITORIAL HERO ==================== */}
       <section
-        ref={heroRef}
         className="relative w-full bg-obsidian pt-24 pb-10 sm:pt-28 sm:pb-14 lg:min-h-[82vh] lg:flex lg:items-center overflow-hidden"
       >
         <div className="max-w-7xl mx-auto px-5 sm:px-8 w-full grid grid-cols-1 lg:grid-cols-12 items-center gap-6 lg:gap-10">
           {/* Dedicated Editorial Copy Zone */}
-          <div
-            ref={heroTextRef}
-            className="lg:col-span-6 space-y-4 sm:space-y-6 text-left z-10"
-          >
+          <div className="lg:col-span-6 space-y-4 sm:space-y-6 text-left z-10">
             <p className="text-[10px] sm:text-xs tracking-[0.26em] sm:tracking-[0.35em] uppercase text-gold">
               AZRANCE · Taha&apos;if of Love
             </p>
@@ -182,14 +131,17 @@ export function HomeClient({
             </div>
           </div>
 
-          {/* Dedicated 3D Flacon Showcase Zone (Zero Text Overlap) */}
-          <div className="lg:col-span-6 relative h-[320px] sm:h-[420px] lg:h-[560px] w-full border border-gold/15 bg-gradient-to-b from-[#0d0c0a] to-obsidian overflow-hidden">
-            <HeroScene3D
-              perfumeName={selectedNotesProduct?.name || "Bleu Intense"}
-              liquidColor={selectedNotesProduct?.liquid_color_hex || "#DCE5EC"}
-              slug={selectedNotesProduct?.slug || "blue-intense"}
-              scrollProgress={scrollProgress}
+          {/* Dedicated Luxury Flacon Hero Showcase Zone */}
+          <div className="lg:col-span-6 relative h-[340px] sm:h-[440px] lg:h-[560px] w-full border border-gold/20 bg-obsidian overflow-hidden">
+            <Image
+              src="/images/azrance/brand/hero-editorial.jpg"
+              alt="AZRANCE Taha'if of Love Luxury Eau De Parfum Flacon"
+              fill
+              priority
+              sizes="(max-width: 1024px) 100vw, 50vw"
+              className="object-cover object-center"
             />
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-obsidian/50 via-transparent to-obsidian/20" />
           </div>
         </div>
       </section>
@@ -222,15 +174,14 @@ export function HomeClient({
             <h2 className="font-serif text-3xl sm:text-4xl text-ivory tracking-wide">OUR COLLECTION</h2>
             <p className="text-xs sm:text-sm text-muted mt-3">Curated fragrances for every mood, moment and personality.</p>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
             {[
               { title: "MEN'S COLLECTION", subtitle: "Azure Breeze · Ice Way · Bleu Intense", image: "/images/azrance/products/blue-intense-1.jpg", href: "/collections?category=For%20Him" },
               { title: "WOMEN'S COLLECTION", subtitle: "Blush Royale · Way For Her · Midnight Addict · Edat Femme", image: "/images/azrance/products/blush-royale-1.jpg", href: "/collections?category=For%20Her" },
-              { title: "UNISEX COLLECTION", subtitle: "Pelagic · Desert Gem · Dark Caravan · Rouge Aura", image: "/images/azrance/products/pelagic-1.jpg", href: "/collections?category=Unisex" },
-              { title: "BEYOND THE BOUNDARIES", subtitle: "Our signature artisanal Eau De Parfum edit", image: "/images/azrance/products/royal-share-1.jpg", href: "/collections?collection=Beyond%20The%20Boundaries" },
+              { title: "BEYOND THE BOUNDARIES", subtitle: "Pelagic · Desert Gem · Dark Caravan · Rouge Aura · Royal Share", image: "/images/azrance/products/royal-share-1.jpg", href: "/collections?collection=Beyond%20The%20Boundaries" },
             ].map((item) => (
-              <Link key={item.title} href={item.href} className="group relative isolate min-h-[210px] sm:min-h-[245px] overflow-hidden border border-gold/30 bg-onyx">
-                <Image src={item.image} alt={item.title} fill sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 25vw" className="object-cover transition-transform duration-700 group-hover:scale-105" />
+              <Link key={item.title} href={item.href} className="group relative isolate min-h-[220px] sm:min-h-[260px] overflow-hidden border border-gold/30 bg-onyx">
+                <Image src={item.image} alt={item.title} fill sizes="(max-width: 768px) 100vw, 33vw" className="object-cover transition-transform duration-700 group-hover:scale-105" />
                 <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/45 to-black/10 group-hover:from-black/75 transition-colors" />
                 <div className="absolute inset-y-0 left-0 flex flex-col justify-center p-5 sm:p-6 max-w-[82%]">
                   <h3 className="font-serif text-lg sm:text-xl tracking-wide text-ivory">{item.title}</h3>
@@ -246,13 +197,7 @@ export function HomeClient({
       {/* ==================== SECTION 4: BRAND INTRODUCTION ==================== */}
       <section className="py-24 sm:py-32 border-t border-white/5 bg-onyx">
         <div className="max-w-7xl mx-auto px-5 sm:px-8 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-          <motion.div
-            initial={{ opacity: 0, y: 24 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.8 }}
-            className="lg:col-span-6 space-y-6"
-          >
+          <div className="lg:col-span-6 space-y-6">
             <p className="text-xs tracking-[0.3em] uppercase text-gold">
               Where Every Scent Tells You a Story
             </p>
@@ -269,22 +214,17 @@ export function HomeClient({
               From crisp oceanic accords to nocturnal amber, saffron, and aged oud, every 50 ml
               Eau De Parfum flacon is composed in Mumbai for enduring presence.
             </p>
-          </motion.div>
+          </div>
 
-          <motion.div
-            initial={{ opacity: 0, scale: 0.97 }}
-            whileInView={{ opacity: 1, scale: 1 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.8 }}
-            className="lg:col-span-6 relative aspect-[16/10] border border-gold/25 overflow-hidden bg-charcoal"
-          >
+          <div className="lg:col-span-6 relative aspect-[16/10] border border-gold/25 overflow-hidden bg-charcoal">
             <Image
               src="/images/azrance/brand/azrance-banner.png"
               alt="AZRANCE Taha'if of Love Presentation"
               fill
+              sizes="(max-width: 1024px) 100vw, 50vw"
               className="object-cover"
             />
-          </motion.div>
+          </div>
         </div>
       </section>
 
@@ -306,7 +246,7 @@ export function HomeClient({
                 { key: "All", label: "All" },
                 { key: "For Him", label: "Fragrances for Him" },
                 { key: "For Her", label: "Fragrances for Her" },
-                { key: "Unisex", label: "Unisex Fragrances" },
+                { key: "Beyond The Boundaries", label: "Beyond The Boundaries" },
                 { key: "Best Sellers", label: "Best Sellers" },
                 { key: "New Arrivals", label: "New Arrivals" },
               ].map((tab) => (

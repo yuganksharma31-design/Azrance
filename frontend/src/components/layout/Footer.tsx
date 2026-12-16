@@ -96,14 +96,6 @@ export function Footer() {
             </li>
             <li>
               <Link
-                href="/collections?category=Unisex"
-                className="hover:text-gold transition-colors"
-              >
-                Unisex Fragrances
-              </Link>
-            </li>
-            <li>
-              <Link
                 href="/collections?collection=Beyond%20The%20Boundaries"
                 className="hover:text-gold transition-colors"
               >

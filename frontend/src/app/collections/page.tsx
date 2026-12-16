@@ -11,7 +11,7 @@ const SITE_URL = publicConfig.siteUrl;
 export const metadata: Metadata = {
   title: "Perfume Collection",
   description:
-    "Explore AZRANCE Eau De Parfum fragrances for Him, for Her, Unisex, and Beyond The Boundaries.",
+    "Explore AZRANCE Eau De Parfum fragrances for Him, for Her, and Beyond The Boundaries.",
   alternates: { canonical: `${SITE_URL}/collections` },
 };
 
@@ -76,11 +76,6 @@ export default async function CollectionsPage({
       label: "Women's (For Her)",
       href: "/collections?category=For%20Her",
       active: params.category?.toLowerCase() === "for her",
-    },
-    {
-      label: "Unisex",
-      href: "/collections?category=Unisex",
-      active: params.category?.toLowerCase() === "unisex",
     },
     {
       label: "Beyond The Boundaries",
