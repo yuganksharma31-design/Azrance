@@ -108,8 +108,8 @@ export default function AdminDashboardPage() {
 
   // Shipping policy settings
   const [policyForm, setPolicyForm] = useState({
-    free_shipping_threshold: 999,
-    flat_shipping_fee: 79,
+    free_shipping_threshold: 0,
+    flat_shipping_fee: 0,
     cod_fee: 49,
     cod_max_order_amount: 10000,
     cod_enabled: true,

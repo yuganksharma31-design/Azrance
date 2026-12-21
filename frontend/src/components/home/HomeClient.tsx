@@ -150,7 +150,7 @@ export function HomeClient({
       <section className="relative z-10 border-y border-gold/25 bg-[#0d0c0a]">
         <div className="max-w-7xl mx-auto px-3 sm:px-8 grid grid-cols-2 lg:grid-cols-4 divide-x divide-y lg:divide-y-0 divide-gold/20">
           {[
-            { icon: "✧", title: "Free Shipping", detail: "On eligible orders" },
+            { icon: "✧", title: "Free Shipping", detail: "Included on all orders" },
             { icon: "◇", title: "100% Authentic", detail: "Original fragrances" },
             { icon: "♧", title: "Luxury Packaging", detail: "Perfect for gifting" },
             { icon: "▣", title: "Secure Payments", detail: "Safe & encrypted" },

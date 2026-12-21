@@ -185,7 +185,7 @@ export default function CartPage() {
                   <span>
                     {(quote?.shipping_charge ?? cart?.estimated_shipping ?? 0) === 0
                       ? "Complimentary"
-                      : `₹${(quote?.shipping_charge ?? cart?.estimated_shipping ?? 79).toFixed(2)}`}
+                      : `₹${(quote?.shipping_charge ?? cart?.estimated_shipping ?? 0).toFixed(2)}`}
                   </span>
                 </div>
                 <div className="flex justify-between text-lg font-medium border-t border-white/10 pt-3 text-gold">

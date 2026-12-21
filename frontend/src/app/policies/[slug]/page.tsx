@@ -30,7 +30,7 @@ const POLICIES: Record<string, { title: string; subtitle: string; sections: { he
       },
       {
         heading: "Shipping Charges & Delivery Time",
-        body: "Orders of ₹999 and above qualify for complimentary insured shipping across serviceable Indian pincodes. Standard flat shipping below ₹999 is ₹79 (or courier-calculated rate). Cash on Delivery carries a ₹49 COD handling fee where pincode serviceability permits.",
+        body: "All orders qualify for complimentary insured shipping across serviceable Indian pincodes (shipping is included in product pricing). Cash on Delivery carries a ₹49 COD handling fee where pincode serviceability permits.",
       },
     ],
   },

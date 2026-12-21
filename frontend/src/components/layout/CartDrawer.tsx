@@ -13,8 +13,8 @@ export function CartDrawer() {
 
   const items = cart?.items ?? [];
   const subtotal = cart?.subtotal ?? 0;
-  const freeThreshold = cart?.free_shipping_threshold ?? 999;
-  const remainingForFree = Math.max(0, freeThreshold - subtotal);
+  const freeThreshold = cart?.free_shipping_threshold ?? 0;
+  const remainingForFree = freeThreshold > 0 ? Math.max(0, freeThreshold - subtotal) : 0;
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
@@ -51,7 +51,7 @@ export function CartDrawer() {
               for complimentary insured shipping across India.
             </p>
           ) : (
-            <p className="text-gold">Complimentary insured shipping unlocked.</p>
+            <p className="text-gold">Complimentary insured shipping included on all orders (+₹49 for COD).</p>
           )}
         </div>
 

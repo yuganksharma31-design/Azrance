@@ -126,7 +126,12 @@ export async function calculateQuote(params: {
   const includedTax = round2(taxableAmount - taxableAmount / (1 + taxRate / 100));
 
   const policy = await getShippingPolicy();
-  let shippingCharge = taxableAmount >= policy.freeShippingThreshold ? 0 : policy.flatShippingFee;
+  let shippingCharge =
+    policy.freeShippingThreshold <= 0 ||
+    policy.flatShippingFee <= 0 ||
+    taxableAmount >= policy.freeShippingThreshold
+      ? 0
+      : policy.flatShippingFee;
   let serviceability: Awaited<ReturnType<typeof checkServiceability>> | null = null;
 
   if (params.pincode) {
@@ -141,7 +146,11 @@ export async function calculateQuote(params: {
         (params.courierId
           ? serviceability.couriers.find((c) => c.courier_company_id === params.courierId)
           : undefined) || serviceability.couriers[0];
-      if (taxableAmount < policy.freeShippingThreshold) {
+      if (
+        policy.freeShippingThreshold > 0 &&
+        policy.flatShippingFee > 0 &&
+        taxableAmount < policy.freeShippingThreshold
+      ) {
         shippingCharge = round2(Number(chosen.rate ?? policy.flatShippingFee));
       }
     }

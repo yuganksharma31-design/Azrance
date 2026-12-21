@@ -121,15 +121,22 @@ export function getWhatsappConfig() {
   };
 }
 
+function readNumericEnv(name: string, fallback: number): number {
+  const raw = readEnv(name);
+  if (!raw) return fallback;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
+}
+
 export function getCommerceConfig() {
   return {
-    taxRatePercent: Number(readEnv("DEFAULT_TAX_RATE_PERCENT") || "18") || 18,
-    freeShippingThreshold: Number(readEnv("DEFAULT_FREE_SHIPPING_THRESHOLD") || "999") || 999,
-    flatShippingFee: Number(readEnv("DEFAULT_FLAT_SHIPPING_FEE") || "79") || 79,
-    codFee: Number(readEnv("COD_FEE") || "49") || 49,
-    codMaxOrderAmount: Number(readEnv("COD_MAX_ORDER_AMOUNT") || "10000") || 10000,
-    returnWindowDays: Number(readEnv("RETURN_WINDOW_DAYS") || "5") || 5,
-    reservationExpiryMinutes: Number(readEnv("RESERVATION_EXPIRY_MINUTES") || "30") || 30,
+    taxRatePercent: readNumericEnv("DEFAULT_TAX_RATE_PERCENT", 18),
+    freeShippingThreshold: readNumericEnv("DEFAULT_FREE_SHIPPING_THRESHOLD", 0),
+    flatShippingFee: readNumericEnv("DEFAULT_FLAT_SHIPPING_FEE", 0),
+    codFee: readNumericEnv("COD_FEE", 49),
+    codMaxOrderAmount: readNumericEnv("COD_MAX_ORDER_AMOUNT", 10000),
+    returnWindowDays: readNumericEnv("RETURN_WINDOW_DAYS", 5),
+    reservationExpiryMinutes: readNumericEnv("RESERVATION_EXPIRY_MINUTES", 30),
   };
 }
 

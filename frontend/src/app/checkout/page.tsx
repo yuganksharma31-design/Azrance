@@ -788,7 +788,7 @@ export default function CheckoutPage() {
                   <span>
                     {(quote?.shipping_charge ?? cart?.estimated_shipping ?? 0) === 0
                       ? "Complimentary"
-                      : `₹${(quote?.shipping_charge ?? 79).toFixed(2)}`}
+                      : `₹${(quote?.shipping_charge ?? 0).toFixed(2)}`}
                   </span>
                 </div>
                 {paymentMethod === "cod" && (

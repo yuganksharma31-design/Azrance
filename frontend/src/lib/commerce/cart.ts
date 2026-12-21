@@ -180,9 +180,28 @@ export async function serializeCart(sessionToken: string, customerId?: number | 
   }
 
   subtotal = Math.round(subtotal * 100) / 100;
-  const freeThreshold = commerce.freeShippingThreshold;
+  let freeThreshold = commerce.freeShippingThreshold;
+  let flatFee = commerce.flatShippingFee;
+  const { data: policyRow } = await db
+    .from("store_settings")
+    .select("value_json")
+    .eq("key", "shipping_policy")
+    .maybeSingle();
+  if (policyRow?.value_json) {
+    try {
+      const parsed = JSON.parse(policyRow.value_json);
+      if (parsed.free_shipping_threshold !== undefined) {
+        freeThreshold = Number(parsed.free_shipping_threshold);
+      }
+      if (parsed.flat_shipping_fee !== undefined) {
+        flatFee = Number(parsed.flat_shipping_fee);
+      }
+    } catch {
+      // ignore malformed setting
+    }
+  }
   const estShipping =
-    subtotal === 0 || subtotal >= freeThreshold ? 0 : commerce.flatShippingFee;
+    subtotal === 0 || freeThreshold <= 0 || flatFee <= 0 || subtotal >= freeThreshold ? 0 : flatFee;
 
   return {
     id: cart.id,
