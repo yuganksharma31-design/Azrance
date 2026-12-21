@@ -8,6 +8,7 @@ import { Product } from "@/lib/types";
 import { apiFetch } from "@/lib/api";
 import { ProductCard } from "@/components/product/ProductCard";
 import { InteractivePyramid } from "@/components/product/InteractivePyramid";
+import { HeroBottleMotion } from "@/components/home/HeroBottleMotion";
 
 interface FeaturedReview {
   id: number;
@@ -131,17 +132,12 @@ export function HomeClient({
             </div>
           </div>
 
-          {/* Dedicated Luxury Flacon Hero Showcase Zone */}
-          <div className="lg:col-span-6 relative h-[340px] sm:h-[440px] lg:h-[560px] w-full border border-gold/20 bg-obsidian overflow-hidden">
-            <Image
-              src="/images/azrance/brand/hero-editorial.jpg"
-              alt="AZRANCE Taha'if of Love Luxury Eau De Parfum Flacon"
-              fill
-              priority
-              sizes="(max-width: 1024px) 100vw, 50vw"
-              className="object-cover object-center"
+          {/* Dedicated Luxury Flacon 3D Video-Style Showcase Zone */}
+          <div className="lg:col-span-6 w-full">
+            <HeroBottleMotion
+              src="/images/azrance/brand/hero-bottle-real.jpg"
+              alt="AZRANCE Taha'if of Love Eau De Parfum 50 ml"
             />
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-obsidian/50 via-transparent to-obsidian/20" />
           </div>
         </div>
       </section>
