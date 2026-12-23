@@ -264,6 +264,49 @@ export async function findShiprocketOrderByNumber(orderNumber: string) {
   }
 }
 
+export interface ShiprocketPickupAddress {
+  id: number;
+  pickup_location: string;
+  pin_code: string;
+  status: number;
+  phone_verified: number;
+  is_primary_location?: number;
+}
+
+export async function getPickupLocations(): Promise<ShiprocketPickupAddress[]> {
+  const shiprocket = getShiprocketConfig();
+  if (shiprocket.mode === "mock") return [];
+  try {
+    const res = await srRequest<{ data?: { shipping_address?: Array<Record<string, unknown>> } }>(
+      "/settings/company/pickup"
+    );
+    const list = res.data?.shipping_address ?? [];
+    return list
+      .map((a) => ({
+        id: Number(a.id ?? 0),
+        pickup_location: String(a.pickup_location || "").trim(),
+        pin_code: String(a.pin_code || "").trim(),
+        status: Number(a.status ?? 0),
+        phone_verified: Number(a.phone_verified ?? 0),
+        is_primary_location: Number(a.is_primary_location ?? 0),
+      }))
+      .filter((a) => Boolean(a.pickup_location));
+  } catch {
+    return [];
+  }
+}
+
+function extractAdhocIds(res: Record<string, unknown>) {
+  const payloadObj =
+    res.payload && typeof res.payload === "object"
+      ? (res.payload as Record<string, unknown>)
+      : {};
+  return {
+    rawOrderId: res.order_id ?? payloadObj.order_id,
+    rawShipId: res.shipment_id ?? payloadObj.shipment_id,
+  };
+}
+
 export async function createAdhocOrder(orderPayload: Record<string, unknown>) {
   const shiprocket = getShiprocketConfig();
   if (shiprocket.mode === "mock") {
@@ -276,18 +319,12 @@ export async function createAdhocOrder(orderPayload: Record<string, unknown>) {
   }
 
   const orderNumber = String(orderPayload.order_id || "").trim();
-  const res = await srRequest<Record<string, unknown>>("/orders/create/adhoc", {
+  let res = await srRequest<Record<string, unknown>>("/orders/create/adhoc", {
     method: "POST",
     body: JSON.stringify(orderPayload),
   });
 
-  const payloadObj =
-    res.payload && typeof res.payload === "object"
-      ? (res.payload as Record<string, unknown>)
-      : {};
-  const rawOrderId = res.order_id ?? payloadObj.order_id;
-  const rawShipId = res.shipment_id ?? payloadObj.shipment_id;
-
+  let { rawOrderId, rawShipId } = extractAdhocIds(res);
   if (rawOrderId && rawShipId) {
     return {
       ...res,
@@ -297,7 +334,58 @@ export async function createAdhocOrder(orderPayload: Record<string, unknown>) {
     };
   }
 
-  // Shiprocket sometimes returns 200 without shipment_id when an order already exists or pickup fails
+  // If pickup_location nickname didn't match Shiprocket's exact nickname, resolve from Shiprocket pickup list
+  const msgLower = String(res.message || "").toLowerCase();
+  if (msgLower.includes("pickup location")) {
+    const addresses = await getPickupLocations();
+    const active = addresses.filter((a) => a.status === 1 && a.phone_verified === 1);
+    const candidates = active.length > 0 ? active : addresses;
+
+    const match =
+      candidates.find(
+        (a) => a.pickup_location.toLowerCase() === shiprocket.pickupLocation.toLowerCase()
+      ) ||
+      candidates.find((a) => a.pin_code === shiprocket.pickupPincode) ||
+      candidates.find((a) => a.is_primary_location === 1) ||
+      (candidates.length === 1 ? candidates[0] : undefined);
+
+    if (match && match.pickup_location !== String(orderPayload.pickup_location || "")) {
+      res = await srRequest<Record<string, unknown>>("/orders/create/adhoc", {
+        method: "POST",
+        body: JSON.stringify({ ...orderPayload, pickup_location: match.pickup_location }),
+      });
+      ({ rawOrderId, rawShipId } = extractAdhocIds(res));
+      if (rawOrderId && rawShipId) {
+        return {
+          ...res,
+          order_id: String(rawOrderId),
+          shipment_id: String(rawShipId),
+          resolved_pickup_location: match.pickup_location,
+          mode: shiprocket.mode,
+        };
+      }
+    }
+
+    if (addresses.length === 0) {
+      throw new Error(
+        "No pickup address exists in your Shiprocket account yet. Go to Shiprocket → Settings → Pickup Addresses, add your warehouse address, and verify its phone OTP."
+      );
+    }
+
+    const availableList = addresses
+      .map(
+        (a) =>
+          `"${a.pickup_location}" (${a.pin_code}, ${
+            a.status === 1 && a.phone_verified === 1 ? "Verified" : "Unverified/Inactive"
+          })`
+      )
+      .join(", ");
+    throw new Error(
+      `Shiprocket pickup location mismatch (configured="${shiprocket.pickupLocation}"). Available in Shiprocket: ${availableList}`
+    );
+  }
+
+  // Shiprocket sometimes returns 200 without shipment_id when an order already exists
   if (orderNumber) {
     const existing = await findShiprocketOrderByNumber(orderNumber);
     if (existing?.order_id && existing?.shipment_id) {
