@@ -42,7 +42,7 @@ export async function POST(request: NextRequest, { params }: Ctx) {
     const existingForward = shipments.find(
       (s) => s.shipment_type === "forward" && s.status !== "Cancelled"
     );
-    if (existingForward) {
+    if (existingForward && existingForward.awb_code) {
       return NextResponse.json({
         idempotent_replay: true,
         shiprocket_order_id: existingForward.shiprocket_order_id,
@@ -62,48 +62,136 @@ export async function POST(request: NextRequest, { params }: Ctx) {
       0.28,
       items.reduce((s, i) => s + Number(i.quantity || 1) * 0.28, 0)
     );
+    const nameParts = String(order.customer_name || "Customer").trim().split(/\s+/);
+    const firstName = nameParts[0] || "Customer";
+    const lastName = nameParts.slice(1).join(" ") || ".";
+    const cleanPhone = String(order.customer_phone || "").replace(/\D/g, "").slice(-10);
 
-    const srOrderRes = await createAdhocOrder({
-      order_id: order.order_number,
-      order_date: orderDate,
-      pickup_location: srCfg.pickupLocation,
-      billing_customer_name: order.customer_name,
-      billing_last_name: "",
-      billing_address: `${order.shipping_house_building}, ${order.shipping_street}`,
-      billing_city: order.shipping_city,
-      billing_pincode: order.shipping_pincode,
-      billing_state: order.shipping_state,
-      billing_country: order.shipping_country || "India",
-      billing_email: order.customer_email,
-      billing_phone: order.customer_phone,
-      shipping_is_billing: true,
-      order_items: items.map((i) => ({
-        name: i.product_name,
-        sku: i.sku,
-        units: i.quantity,
-        selling_price: Number(i.unit_price),
-        hsn: 33030050,
-      })),
-      payment_method: order.payment_method === "cod" ? "COD" : "Prepaid",
-      sub_total: Number(order.total_amount),
-      length: 15,
-      breadth: 10,
-      height: 10,
-      weight: totalWeight,
-    });
+    let srOrderRes: Record<string, unknown> = {};
+    let srOrderId = existingForward?.shiprocket_order_id
+      ? String(existingForward.shiprocket_order_id)
+      : "";
+    let srShipId = existingForward?.shiprocket_shipment_id
+      ? String(existingForward.shiprocket_shipment_id)
+      : "";
+    let savedShipmentId = existingForward?.id ? Number(existingForward.id) : 0;
 
-    const srOrderId = String(srOrderRes.order_id);
-    const srShipId = String(srOrderRes.shipment_id);
+    if (!srOrderId || !srShipId) {
+      srOrderRes = await createAdhocOrder({
+        order_id: order.order_number,
+        order_date: orderDate,
+        pickup_location: srCfg.pickupLocation,
+        billing_customer_name: firstName,
+        billing_last_name: lastName,
+        billing_address: `${order.shipping_house_building}, ${order.shipping_street}`,
+        billing_city: order.shipping_city,
+        billing_pincode: order.shipping_pincode,
+        billing_state: order.shipping_state,
+        billing_country: order.shipping_country || "India",
+        billing_email: order.customer_email,
+        billing_phone: cleanPhone,
+        shipping_is_billing: true,
+        order_items: items.map((i) => ({
+          name: i.product_name,
+          sku: i.sku,
+          units: i.quantity,
+          selling_price: Number(i.unit_price),
+          hsn: 33030050,
+        })),
+        payment_method: order.payment_method === "cod" ? "COD" : "Prepaid",
+        sub_total: Number(order.total_amount),
+        length: 15,
+        breadth: 10,
+        height: 10,
+        weight: totalWeight,
+      });
+
+      srOrderId = String(srOrderRes.order_id || "");
+      srShipId = String(srOrderRes.shipment_id || "");
+
+      if (savedShipmentId) {
+        await db
+          .from("shipments")
+          .update({
+            shiprocket_order_id: srOrderId,
+            shiprocket_shipment_id: srShipId,
+            status: "Order Created",
+            raw_response_json: JSON.stringify({ order: srOrderRes }),
+          })
+          .eq("id", savedShipmentId);
+      } else {
+        const { data: createdShip, error: createShipErr } = await db
+          .from("shipments")
+          .insert({
+            order_id: order.id,
+            provider: "shiprocket",
+            mode: String(srOrderRes.mode || srCfg.mode),
+            shipment_type: "forward",
+            shiprocket_order_id: srOrderId,
+            shiprocket_shipment_id: srShipId,
+            shipping_charges: order.shipping_charge,
+            is_cod: order.payment_method === "cod",
+            cod_amount: order.payment_method === "cod" ? order.total_amount : 0,
+            dg_verified: true,
+            status: "Order Created",
+            raw_response_json: JSON.stringify({ order: srOrderRes }),
+          })
+          .select("id")
+          .single();
+        if (createShipErr || !createdShip) {
+          throw new Error(createShipErr?.message || "Could not persist Shiprocket shipment record");
+        }
+        savedShipmentId = Number(createdShip.id);
+      }
+
+      if (srCfg.mode !== "mock") {
+        // Give Shiprocket a moment to finish indexing the newly created shipment before assigning AWB
+        await new Promise((r) => setTimeout(r, 1200));
+      }
+    }
+
     const courierId = body?.courier_id ? Number(body.courier_id) : order.selected_courier_id;
 
-    const awbRes = await assignAwb(srShipId, courierId);
+    let awbRes: Record<string, unknown>;
+    try {
+      awbRes = await assignAwb(srShipId, courierId);
+    } catch (awbErr) {
+      const msg = awbErr instanceof Error ? awbErr.message : "AWB assignment failed";
+      await db
+        .from("shipments")
+        .update({
+          status: "AWB Pending",
+          raw_response_json: JSON.stringify({ order: srOrderRes, awb_error: msg }),
+        })
+        .eq("id", savedShipmentId);
+      throw new Error(msg);
+    }
+
     const awbData = ((awbRes.response as Record<string, unknown>)?.data ?? {}) as Record<string, unknown>;
     const awbCode = awbData.awb_code ? String(awbData.awb_code) : null;
+    if (!awbCode && Number(awbRes.awb_assign_status) === 0) {
+      const errDetail = awbData.awb_assign_error || awbRes.message || JSON.stringify(awbRes);
+      await db
+        .from("shipments")
+        .update({
+          status: "AWB Pending",
+          raw_response_json: JSON.stringify({ order: srOrderRes, awb: awbRes }),
+        })
+        .eq("id", savedShipmentId);
+      throw new Error(`Shiprocket AWB assignment rejected: ${String(errDetail)}`);
+    }
+
     const courierName = String(
       awbData.courier_name || order.selected_courier_name || "Surface Courier"
     );
 
-    const labelRes = await generateLabel(srShipId);
+    let labelRes: Record<string, unknown> = {};
+    try {
+      labelRes = await generateLabel(srShipId);
+    } catch {
+      labelRes = {};
+    }
+
     let invoiceUrl: string | null = null;
     let invRes: Record<string, unknown> = {};
     try {
@@ -113,36 +201,32 @@ export async function POST(request: NextRequest, { params }: Ctx) {
       invRes = {};
     }
 
-    const pickupRes = await schedulePickup(srShipId);
-    const pickupRespObj = (pickupRes.response ?? {}) as Record<string, unknown>;
-    const pickupDate = pickupRespObj.pickup_scheduled_date
-      ? String(pickupRespObj.pickup_scheduled_date)
-      : null;
+    let pickupRes: Record<string, unknown> = {};
+    let pickupDate: string | null = null;
+    try {
+      pickupRes = await schedulePickup(srShipId);
+      const pickupRespObj = (pickupRes.response ?? {}) as Record<string, unknown>;
+      pickupDate = pickupRespObj.pickup_scheduled_date
+        ? String(pickupRespObj.pickup_scheduled_date)
+        : null;
+    } catch {
+      pickupRes = {};
+    }
 
     const trackingUrl = awbCode ? `https://shiprocket.co/tracking/${awbCode}` : null;
 
     const { data: shipment, error: shipErr } = await db
       .from("shipments")
-      .insert({
-        order_id: order.id,
-        provider: "shiprocket",
-        mode: String(srOrderRes.mode || srCfg.mode),
-        shipment_type: "forward",
-        shiprocket_order_id: srOrderId,
-        shiprocket_shipment_id: srShipId,
+      .update({
         awb_code: awbCode,
         courier_id: awbData.courier_company_id ? Number(awbData.courier_company_id) : courierId,
         courier_name: courierName,
-        shipping_charges: order.shipping_charge,
-        is_cod: order.payment_method === "cod",
-        cod_amount: order.payment_method === "cod" ? order.total_amount : 0,
-        dg_verified: true,
         label_url: labelRes.label_url ? String(labelRes.label_url) : null,
         invoice_url: invoiceUrl,
         tracking_url: trackingUrl,
-        pickup_status: "scheduled",
+        pickup_status: pickupDate ? "scheduled" : "pending",
         pickup_scheduled_date: pickupDate,
-        status: "Pickup Scheduled",
+        status: pickupDate ? "Pickup Scheduled" : "AWB Assigned",
         raw_response_json: JSON.stringify({
           order: srOrderRes,
           awb: awbRes,
@@ -151,6 +235,7 @@ export async function POST(request: NextRequest, { params }: Ctx) {
           pickup: pickupRes,
         }),
       })
+      .eq("id", savedShipmentId)
       .select("*")
       .single();
 

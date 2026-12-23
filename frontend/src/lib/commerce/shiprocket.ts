@@ -232,6 +232,38 @@ export async function checkServiceability(params: {
   };
 }
 
+export async function findShiprocketOrderByNumber(orderNumber: string) {
+  const shiprocket = getShiprocketConfig();
+  if (shiprocket.mode === "mock") return null;
+
+  try {
+    const res = await srRequest<{ data?: Array<Record<string, unknown>> }>(
+      `/orders?search=${encodeURIComponent(orderNumber)}`
+    );
+    const list = res.data ?? [];
+    const match = list.find(
+      (o) =>
+        String(o.channel_order_id || "").trim() === orderNumber ||
+        String(o.id || "").trim() === orderNumber
+    );
+    if (!match) return null;
+    const shipments = Array.isArray(match.shipments)
+      ? (match.shipments as Array<Record<string, unknown>>)
+      : [];
+    const firstShip = shipments[0] ?? {};
+    return {
+      order_id: match.id ? String(match.id) : "",
+      shipment_id: firstShip.id ? String(firstShip.id) : "",
+      status: match.status ? String(match.status) : "NEW",
+      awb_code: firstShip.awb ? String(firstShip.awb) : null,
+      courier_name: firstShip.courier ? String(firstShip.courier) : null,
+      raw: match,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export async function createAdhocOrder(orderPayload: Record<string, unknown>) {
   const shiprocket = getShiprocketConfig();
   if (shiprocket.mode === "mock") {
@@ -242,11 +274,53 @@ export async function createAdhocOrder(orderPayload: Record<string, unknown>) {
       mode: "mock",
     };
   }
+
+  const orderNumber = String(orderPayload.order_id || "").trim();
   const res = await srRequest<Record<string, unknown>>("/orders/create/adhoc", {
     method: "POST",
     body: JSON.stringify(orderPayload),
   });
-  return { ...res, mode: shiprocket.mode };
+
+  const payloadObj =
+    res.payload && typeof res.payload === "object"
+      ? (res.payload as Record<string, unknown>)
+      : {};
+  const rawOrderId = res.order_id ?? payloadObj.order_id;
+  const rawShipId = res.shipment_id ?? payloadObj.shipment_id;
+
+  if (rawOrderId && rawShipId) {
+    return {
+      ...res,
+      order_id: String(rawOrderId),
+      shipment_id: String(rawShipId),
+      mode: shiprocket.mode,
+    };
+  }
+
+  // Shiprocket sometimes returns 200 without shipment_id when an order already exists or pickup fails
+  if (orderNumber) {
+    const existing = await findShiprocketOrderByNumber(orderNumber);
+    if (existing?.order_id && existing?.shipment_id) {
+      return {
+        ...res,
+        order_id: existing.order_id,
+        shipment_id: existing.shipment_id,
+        status: existing.status,
+        reused_existing: true,
+        mode: shiprocket.mode,
+      };
+    }
+  }
+
+  const detail =
+    res.message || res.error || (res.errors ? JSON.stringify(res.errors) : JSON.stringify(res));
+  throw new Error(
+    `Shiprocket did not return a shipment_id from /orders/create/adhoc (pickup_location="${shiprocket.pickupLocation}"): ${String(detail)}`
+  );
+}
+
+function sleep(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 export async function assignAwb(shipmentId: string, courierId?: number | null) {
@@ -265,12 +339,48 @@ export async function assignAwb(shipmentId: string, courierId?: number | null) {
       mode: "mock",
     };
   }
-  const payload: Record<string, unknown> = { shipment_id: shipmentId };
-  if (courierId) payload.courier_id = courierId;
-  return srRequest<Record<string, unknown>>("/courier/assign/awb", {
-    method: "POST",
-    body: JSON.stringify(payload),
-  });
+
+  const cleanShipId = String(shipmentId || "").trim();
+  if (!cleanShipId || cleanShipId === "undefined" || cleanShipId === "null") {
+    throw new Error("Cannot assign AWB: missing Shiprocket shipment_id");
+  }
+
+  const numericShipId = /^\d+$/.test(cleanShipId) ? Number(cleanShipId) : cleanShipId;
+  const payload: Record<string, unknown> = { shipment_id: numericShipId };
+  if (courierId) payload.courier_id = Number(courierId);
+
+  let lastErr: unknown;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt > 0) await sleep(1500 * attempt);
+    try {
+      const res = await srRequest<Record<string, unknown>>("/courier/assign/awb", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+      if (Number(res.awb_assign_status) === 0 && payload.courier_id) {
+        // Retry once without pinned courier_id so Shiprocket picks the best eligible courier
+        const fallbackPayload = { shipment_id: numericShipId };
+        return await srRequest<Record<string, unknown>>("/courier/assign/awb", {
+          method: "POST",
+          body: JSON.stringify(fallbackPayload),
+        });
+      }
+      return res;
+    } catch (err) {
+      lastErr = err;
+      const msg = err instanceof Error ? err.message : "";
+      if (msg.includes("404") || msg.toLowerCase().includes("shipment not found")) {
+        continue;
+      }
+      // If a pinned courier_id was rejected (e.g. not eligible/active), retry once letting Shiprocket auto-select
+      if (payload.courier_id && attempt === 0) {
+        delete payload.courier_id;
+        continue;
+      }
+      throw err;
+    }
+  }
+  throw lastErr instanceof Error ? lastErr : new Error("Shiprocket AWB assignment failed");
 }
 
 export async function generateLabel(shipmentId: string) {
